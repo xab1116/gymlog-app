@@ -12,7 +12,6 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
-import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
@@ -30,12 +29,12 @@ public class HistoryPanel extends JPanel {
     private final ReadOnlyTableModel workoutModel = new ReadOnlyTableModel(
             new String[]{"No.", "Date", "Status", "Sets", "Volume (kg)"},
             new Class<?>[]{Integer.class, LocalDate.class, String.class, Integer.class, BigDecimal.class});
-    private final JTable workoutTable = new JTable(workoutModel);
+    private final DataTable workoutTable = new DataTable(workoutModel);
     private final ReadOnlyTableModel setModel = new ReadOnlyTableModel(
             new String[]{"#", "Exercise", "Muscle group", "Reps", "Weight (kg)", "Volume"},
             new Class<?>[]{Integer.class, String.class, String.class, Integer.class,
                     BigDecimal.class, BigDecimal.class});
-    private final JTable setTable = new JTable(setModel);
+    private final DataTable setTable = new DataTable(setModel);
     private List<Workout> shown = new ArrayList<>();
 
     public HistoryPanel(WorkoutService service) {
@@ -79,6 +78,12 @@ public class HistoryPanel extends JPanel {
         };
         BackgroundTask.run(this, null, () -> service.findAll(filter), workouts -> {
             shown = workouts;
+            workoutTable.setEmptyMessage(switch (filterBox.getSelectedIndex()) {   // empty states
+                case 1 -> "No workout is in progress.";
+                case 2 -> "No completed workouts yet.";
+                default -> "No workouts yet. Start one on the Workout screen.";
+            });
+            setTable.setEmptyMessage("Select a workout above to see its sets.");
             setModel.setRowCount(0);
             workoutModel.setRowCount(0);
             for (Workout w : workouts) {
@@ -92,6 +97,7 @@ public class HistoryPanel extends JPanel {
         int viewRow = workoutTable.getSelectedRow();
         if (viewRow < 0) {
             setModel.setRowCount(0);
+            setTable.setEmptyMessage("Select a workout above to see its sets.");
             return;
         }
         int workoutId = shown.get(workoutTable.convertRowIndexToModel(viewRow)).getId();
@@ -100,6 +106,7 @@ public class HistoryPanel extends JPanel {
                 return;
             }
             setModel.setRowCount(0);
+            setTable.setEmptyMessage("This workout has no sets yet.");
             int number = 1;
             for (WorkoutSet set : sets) {
                 setModel.addRow(new Object[]{number++, set.getExercise().getName(),

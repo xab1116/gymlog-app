@@ -5,6 +5,7 @@ import com.gymlog.model.Workout;
 import com.gymlog.model.WorkoutSet;
 import com.gymlog.service.ExerciseService;
 import com.gymlog.service.WorkoutService;
+import com.gymlog.util.TextFormat;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -13,7 +14,6 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import javax.swing.JTable;
 import javax.swing.JTextField;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
@@ -42,8 +42,8 @@ public class WorkoutPanel extends JPanel {
             new String[]{"#", "Exercise", "Muscle group", "Reps", "Weight (kg)", "Volume"},
             new Class<?>[]{Integer.class, String.class, String.class, Integer.class,
                     BigDecimal.class, BigDecimal.class});
-    private final JTable table = new JTable(model);
-    private final JLabel totalLabel = new JLabel("Total volume: 0.00 kg");
+    private final DataTable table = new DataTable(model);
+    private final JLabel totalLabel = new JLabel();
 
     private Workout current;                                   // null when no workout is in progress
     private List<WorkoutSet> shown = new ArrayList<>();
@@ -57,11 +57,20 @@ public class WorkoutPanel extends JPanel {
         this.exerciseService = exerciseService;
         setLayout(new BorderLayout(5, 5));
 
+        // Buttons first and the label last: when the label text changes, the buttons do not move.
         JPanel statusRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        statusRow.add(statusLabel);
         statusRow.add(startButton);
         statusRow.add(finishButton);
         statusRow.add(discardButton);
+        statusRow.add(statusLabel);
+
+        // A 50-character name would make the drop-down very wide and push Add Set off the screen.
+        // The prototype fixes the width to a normal name; a long name ends in "..." and the tooltip shows all of it.
+        exerciseBox.setPrototypeDisplayValue(new Exercise(0, "Incline Dumbbell Press", "Shoulders", true));
+        exerciseBox.addActionListener(e -> {
+            Object selected = exerciseBox.getSelectedItem();
+            exerciseBox.setToolTipText(selected == null ? null : selected.toString());
+        });
 
         JPanel setRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
         setRow.setBorder(BorderFactory.createTitledBorder("Log a set"));
@@ -127,8 +136,16 @@ public class WorkoutPanel extends JPanel {
                     set.getReps(), set.getWeightKg(), set.volume()});
             total = total.add(set.volume());
         }
-        totalLabel.setText("Total volume: " + total.toPlainString() + " kg   Sets: "
-                + shown.size() + " / " + WorkoutService.MAX_SETS);
+        totalLabel.setText("Total volume: " + TextFormat.kg(total) + " kg   "
+                + TextFormat.plural(shown.size(), "set") + " logged (max " + WorkoutService.MAX_SETS + ")");
+
+        if (current == null) {                                 // empty states for the sets table
+            table.setEmptyMessage("No workout in progress. Click Start Workout to begin.");
+        } else if (data.exercises().isEmpty()) {
+            table.setEmptyMessage("No active exercises. Add one on the Exercises screen first.");
+        } else {
+            table.setEmptyMessage("No sets yet. Choose an exercise, enter reps and weight, then click Add Set.");
+        }
         showState();
     }
 
@@ -186,7 +203,8 @@ public class WorkoutPanel extends JPanel {
 
     private void finishWorkout() {
         int answer = JOptionPane.showConfirmDialog(this,
-                "Finish this workout? Its sets can no longer be changed.", "Finish Workout",
+                "Finish this workout with " + TextFormat.plural(shown.size(), "set")
+                        + "? The sets can no longer be changed.", "Finish Workout",
                 JOptionPane.YES_NO_OPTION);
         if (answer != JOptionPane.YES_OPTION) {
             return;
@@ -202,8 +220,10 @@ public class WorkoutPanel extends JPanel {
     }
 
     private void discardWorkout() {
-        int answer = JOptionPane.showConfirmDialog(this,
-                "Discard this workout and all " + shown.size() + " sets?", "Discard Workout",
+        String question = shown.isEmpty()
+                ? "Discard this empty workout?"
+                : "Discard this workout and its " + TextFormat.plural(shown.size(), "set") + "?";
+        int answer = JOptionPane.showConfirmDialog(this, question, "Discard Workout",
                 JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
         if (answer != JOptionPane.YES_OPTION) {
             return;

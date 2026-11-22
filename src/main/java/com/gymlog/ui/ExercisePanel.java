@@ -10,7 +10,6 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import javax.swing.JTable;
 import javax.swing.JTextField;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
@@ -28,7 +27,7 @@ public class ExercisePanel extends JPanel {
     private final ReadOnlyTableModel model = new ReadOnlyTableModel(
             new String[]{"Name", "Muscle group", "Active"},
             new Class<?>[]{String.class, String.class, String.class});
-    private final JTable table = new JTable(model);
+    private final DataTable table = new DataTable(model);
     private List<Exercise> shown = new ArrayList<>();
 
     private record Form(String name, String muscleGroup, boolean active) {
@@ -80,7 +79,13 @@ public class ExercisePanel extends JPanel {
     public void refresh() {
         String keyword = searchField.getText();
         String group = selectedGroup();
-        BackgroundTask.run(this, null, () -> service.search(keyword, group), this::show, null);
+        boolean filtered = !keyword.isBlank() || !group.isEmpty();
+        BackgroundTask.run(this, null, () -> service.search(keyword, group), exercises -> {
+            table.setEmptyMessage(filtered                   // empty state: say why the list is empty
+                    ? "No exercises match your search. Click Clear to see all exercises."
+                    : "No exercises yet. Click Add Exercise to create one.");
+            show(exercises);
+        }, null);
     }
 
     private void show(List<Exercise> exercises) {
