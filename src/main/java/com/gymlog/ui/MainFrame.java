@@ -65,7 +65,7 @@ public class MainFrame extends JFrame {
         add(tabs, BorderLayout.CENTER);
         add(south, BorderLayout.SOUTH);
         setDefaultCloseOperation(EXIT_ON_CLOSE);
-        setSize(900, 560);
+        setSize(1100, 760);                                  // room for the chart and calendar
         setLocationRelativeTo(null);
 
         workoutPanel.refresh();
