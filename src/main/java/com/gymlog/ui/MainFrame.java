@@ -19,6 +19,7 @@ import javax.swing.JTextField;
 import javax.swing.border.EmptyBorder;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridLayout;
@@ -82,7 +83,7 @@ public class MainFrame extends JFrame {
 
         JLabel logo = new JLabel("GymLog");
         logo.setFont(Theme.LOGO);
-        logo.setForeground(Theme.ORANGE);
+        logo.setForeground(Color.WHITE);
         logo.setBorder(new EmptyBorder(28, 28, 28, 16));
         logo.setAlignmentX(LEFT_ALIGNMENT);
         sidebar.add(logo);

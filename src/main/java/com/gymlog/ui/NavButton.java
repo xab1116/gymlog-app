@@ -8,14 +8,14 @@ import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 
-/** A flat button for the dark sidebar. The active screen gets a lighter background and an orange bar. */
+/** A flat button for the dark sidebar. The active screen gets a lighter background and an accent-colored bar. */
 public class NavButton extends JButton {
     private boolean active;
 
     public NavButton(String text) {
         super(text);
         setFont(Theme.NAV);
-        setForeground(Color.WHITE);
+        setForeground(Theme.SIDEBAR_TEXT);                 // gray until it is the active screen
         setHorizontalAlignment(SwingConstants.LEFT);
         setBorder(new EmptyBorder(14, 28, 14, 16));
         setContentAreaFilled(false);                       // turn off the normal button look...
@@ -28,6 +28,7 @@ public class NavButton extends JButton {
 
     public void setActive(boolean active) {
         this.active = active;
+        setForeground(active ? Color.WHITE : Theme.SIDEBAR_TEXT);   // the active screen stands out
         repaint();
     }
 
@@ -37,8 +38,8 @@ public class NavButton extends JButton {
         if (active) {                                      // ...and paint our own background instead
             g2.setColor(Theme.SIDEBAR_ACTIVE);
             g2.fillRect(0, 0, getWidth(), getHeight());
-            g2.setColor(Theme.ORANGE);
-            g2.fillRect(0, 0, 5, getHeight());             // orange bar on the left edge
+            g2.setColor(Theme.ACCENT);
+            g2.fillRect(0, 0, 3, getHeight());             // thin accent bar on the left edge
         } else if (getModel().isRollover()) {              // mouse is over the button
             g2.setColor(Theme.SIDEBAR_HOVER);
             g2.fillRect(0, 0, getWidth(), getHeight());

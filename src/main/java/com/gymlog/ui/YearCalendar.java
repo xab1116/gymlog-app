@@ -16,7 +16,7 @@ import java.util.Map;
 
 /**
  * GitHub-style calendar: one small square per day of the year.
- * Each column is one week (Monday on top), and days with a completed workout are orange.
+ * Each column is one week (Monday on top), and days with a completed workout use the accent color.
  */
 public class YearCalendar extends JPanel {
     private static final int CELL = 13;                    // square size in pixels
@@ -65,7 +65,7 @@ public class YearCalendar extends JPanel {
                 g2.setColor(Theme.MUTED_TEXT);
                 g2.drawString(day.getMonth().getDisplayName(TextStyle.SHORT, Locale.ENGLISH), x, TOP - 8);
             }
-            g2.setColor(counts.containsKey(day) ? Theme.ORANGE : Theme.EMPTY_DAY);
+            g2.setColor(counts.containsKey(day) ? Theme.ACCENT : Theme.EMPTY_DAY);
             g2.fillRoundRect(x, y, CELL, CELL, 4, 4);
         }
         g2.dispose();

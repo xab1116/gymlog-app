@@ -20,10 +20,10 @@ import java.util.Map;
 public class DashboardPanel extends JPanel {
     private final WorkoutService service;
 
-    private final StatCard workoutsCard = new StatCard("Completed workouts", Theme.CREAM, Theme.TEXT);
-    private final StatCard setsCard = new StatCard("Total sets", Theme.LAVENDER, Theme.TEXT);
-    private final StatCard repsCard = new StatCard("Total reps", Theme.SLATE, Color.WHITE);
-    private final StatCard kgCard = new StatCard("Total kg lifted", Theme.TEAL, Color.WHITE);
+    private final StatCard workoutsCard = new StatCard("Completed workouts");
+    private final StatCard setsCard = new StatCard("Total sets");
+    private final StatCard repsCard = new StatCard("Total reps");
+    private final StatCard kgCard = new StatCard("Total kg lifted");
     private final WeekBarChart weekChart = new WeekBarChart();
     private final YearCalendar calendar = new YearCalendar();
     private final JComboBox<Integer> yearBox = new JComboBox<>();
@@ -72,7 +72,7 @@ public class DashboardPanel extends JPanel {
         yearSummary.setForeground(Theme.MUTED_TEXT);
         JPanel titleRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         titleRow.setOpaque(false);
-        titleRow.add(heading("Workout calendar", Theme.ORANGE));
+        titleRow.add(heading("Workout calendar", Theme.TEXT));
         titleRow.add(Box.createHorizontalStrut(16));
         titleRow.add(yearSummary);
 

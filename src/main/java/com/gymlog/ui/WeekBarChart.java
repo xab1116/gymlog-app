@@ -66,10 +66,10 @@ public class WeekBarChart extends JPanel {
         for (int i = 0; i < 7; i++) {
             int barHeight = counts[i] * chartHeight / max;
             int x = left + i * slot + (slot - barWidth) / 2;
-            g2.setColor(Theme.ORANGE);
+            g2.setColor(Theme.ACCENT);
             g2.fillRect(x, bottom - barHeight, barWidth, barHeight);   // y grows downward, so subtract
 
-            g2.setColor(i == today ? Theme.ORANGE : Theme.MUTED_TEXT);
+            g2.setColor(i == today ? Theme.ACCENT : Theme.MUTED_TEXT);
             int labelX = left + i * slot + (slot - fm.stringWidth(DAYS[i])) / 2;
             g2.drawString(DAYS[i], labelX, bottom + 18);
         }
