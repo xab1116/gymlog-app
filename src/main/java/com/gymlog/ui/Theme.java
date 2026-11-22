@@ -22,7 +22,7 @@ public final class Theme {
     public static final Color GRAY_50 = new Color(0xFAFAFA);
 
     // the one accent color (bars, calendar days, today, active screen). Change it here only.
-    public static final Color ACCENT = new Color(0xF97316);
+    public static final Color ACCENT = new Color(0x68cc8b);          // emerald green
 
     // sidebar
     public static final Color SIDEBAR = GRAY_950;
