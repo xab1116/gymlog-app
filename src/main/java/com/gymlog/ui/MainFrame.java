@@ -7,29 +7,42 @@ import com.gymlog.dao.WorkoutDao;
 import com.gymlog.service.ExerciseService;
 import com.gymlog.service.WorkoutService;
 
-import javax.swing.JButton;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import javax.swing.JTabbedPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import javax.swing.border.EmptyBorder;
 import java.awt.BorderLayout;
-import java.awt.FlowLayout;
+import java.awt.CardLayout;
+import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridLayout;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 
-/** The main window. It creates the DAOs and services and hands them to the panels. */
+/**
+ * The main window. It creates the DAOs and services and hands them to the panels.
+ * A dark sidebar on the left picks which screen the CardLayout shows on the right.
+ */
 public class MainFrame extends JFrame {
+    private static final String[] SCREENS = {"Dashboard", "Workout", "Exercises", "History"};
+
     private final WorkoutService workoutService;
+    private final DashboardPanel dashboardPanel;
     private final ExercisePanel exercisePanel;
     private final WorkoutPanel workoutPanel;
     private final HistoryPanel historyPanel;
-    private final DashboardPanel dashboardPanel;
-    private final JButton reportButton = new JButton("Progress Report");
+
+    private final CardLayout cardLayout = new CardLayout();
+    private final JPanel content = new JPanel(cardLayout);   // holds all screens, shows one at a time
+    private final List<NavButton> navButtons = new ArrayList<>();
+    private final NavButton reportButton = new NavButton("Progress Report");
 
     public MainFrame() {
         super("GymLog - Sets, Reps, and Weight Logger");
@@ -39,36 +52,65 @@ public class MainFrame extends JFrame {
         ExerciseService exerciseService = new ExerciseService(exerciseDao);
         workoutService = new WorkoutService(workoutDao, exerciseDao);
 
+        dashboardPanel = new DashboardPanel(workoutService);
         workoutPanel = new WorkoutPanel(workoutService, exerciseService);
         exercisePanel = new ExercisePanel(exerciseService);
         historyPanel = new HistoryPanel(workoutService);
-        dashboardPanel = new DashboardPanel(workoutService);
 
-        JTabbedPane tabs = new JTabbedPane();
-        tabs.addTab("Workout", workoutPanel);
-        tabs.addTab("Exercises", exercisePanel);
-        tabs.addTab("History", historyPanel);
-        tabs.addTab("Dashboard", dashboardPanel);
-        tabs.addChangeListener(e -> {                        // always show fresh data when a tab opens
-            switch (tabs.getSelectedIndex()) {
-                case 0 -> workoutPanel.refresh();
-                case 1 -> exercisePanel.refresh();
-                case 2 -> historyPanel.refresh();
-                default -> dashboardPanel.refresh();
-            }
-        });
+        content.add(dashboardPanel, "Dashboard");            // the name is how CardLayout finds it
+        content.add(workoutPanel, "Workout");
+        content.add(exercisePanel, "Exercises");
+        content.add(historyPanel, "History");
 
-        JPanel south = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        south.add(reportButton);
         reportButton.addActionListener(e -> showReport());
 
-        add(tabs, BorderLayout.CENTER);
-        add(south, BorderLayout.SOUTH);
+        add(buildSidebar(), BorderLayout.WEST);
+        add(content, BorderLayout.CENTER);
         setDefaultCloseOperation(EXIT_ON_CLOSE);
-        setSize(1100, 760);                                  // room for the chart and calendar
+        setSize(1200, 780);
         setLocationRelativeTo(null);
 
-        workoutPanel.refresh();
+        showScreen("Dashboard");
+    }
+
+    private JPanel buildSidebar() {
+        JPanel sidebar = new JPanel();
+        sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));   // items stacked top to bottom
+        sidebar.setBackground(Theme.SIDEBAR);
+        sidebar.setPreferredSize(new Dimension(210, 0));
+
+        JLabel logo = new JLabel("GymLog");
+        logo.setFont(Theme.LOGO);
+        logo.setForeground(Theme.ORANGE);
+        logo.setBorder(new EmptyBorder(28, 28, 28, 16));
+        logo.setAlignmentX(LEFT_ALIGNMENT);
+        sidebar.add(logo);
+
+        for (String name : SCREENS) {
+            NavButton button = new NavButton(name);
+            button.addActionListener(e -> showScreen(name));
+            navButtons.add(button);
+            sidebar.add(button);
+        }
+
+        sidebar.add(Box.createVerticalGlue());               // pushes the report button to the bottom
+        sidebar.add(reportButton);
+        sidebar.add(Box.createVerticalStrut(20));
+        return sidebar;
+    }
+
+    /** Shows one screen, highlights its sidebar button, and reloads its data. */
+    private void showScreen(String name) {
+        cardLayout.show(content, name);
+        for (NavButton button : navButtons) {
+            button.setActive(button.getText().equals(name));
+        }
+        switch (name) {                                      // always show fresh data when a screen opens
+            case "Dashboard" -> dashboardPanel.refresh();
+            case "Workout" -> workoutPanel.refresh();
+            case "Exercises" -> exercisePanel.refresh();
+            default -> historyPanel.refresh();
+        }
     }
 
     private void showReport() {
