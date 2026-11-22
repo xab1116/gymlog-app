@@ -1,48 +1,72 @@
 package com.gymlog.report;
 
-import com.gymlog.model.Workout;
 import com.gymlog.model.WorkoutSet;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
-/** Completed workouts and training volume per muscle group for one day. */
+/**
+ * Personal records and training volume for a date range.
+ * Only sets from COMPLETED workouts are passed in.
+ */
 public class ProgressReport {
-    private final LocalDate date;
+    private final LocalDate from;
+    private final LocalDate to;
     private final int workoutCount;
+    private final int setCount;
     private final BigDecimal totalVolume;
-    private final Map<String, BigDecimal> volumeByMuscle = new TreeMap<>();
+    private final Map<String, BigDecimal> personalRecords = new TreeMap<>();   // exercise -> heaviest kg
+    private final Map<String, BigDecimal> volumeByMuscle = new TreeMap<>();    // muscle group -> reps x kg
 
-    public ProgressReport(LocalDate date, List<Workout> completedWorkouts) {
-        this.date = date;
-        this.workoutCount = completedWorkouts.size();
+    public ProgressReport(LocalDate from, LocalDate to, List<WorkoutSet> completedSets) {
+        this.from = from;
+        this.to = to;
+        this.setCount = completedSets.size();
+        Set<Integer> workoutIds = new HashSet<>();             // a Set counts each workout once
         BigDecimal sum = BigDecimal.ZERO;
-        for (Workout workout : completedWorkouts) {
-            for (WorkoutSet set : workout.getSets()) {
-                volumeByMuscle.merge(set.getExercise().getMuscleGroup(), set.volume(), BigDecimal::add);
-                sum = sum.add(set.volume());
-            }
+        for (WorkoutSet set : completedSets) {
+            workoutIds.add(set.getWorkoutId());
+            personalRecords.merge(set.getExercise().getName(), set.getWeightKg(), BigDecimal::max);
+            volumeByMuscle.merge(set.getExercise().getMuscleGroup(), set.volume(), BigDecimal::add);
+            sum = sum.add(set.volume());
         }
+        this.workoutCount = workoutIds.size();
         this.totalVolume = sum;
     }
 
-    public LocalDate getDate() { return date; }
+    public LocalDate getFrom() { return from; }
+    public LocalDate getTo() { return to; }
     public int getWorkoutCount() { return workoutCount; }
+    public int getSetCount() { return setCount; }
     public BigDecimal getTotalVolume() { return totalVolume; }
+    public Map<String, BigDecimal> getPersonalRecords() { return personalRecords; }
     public Map<String, BigDecimal> getVolumeByMuscle() { return volumeByMuscle; }
 
     /** Plain text for the report window. */
     public String toText() {
         StringBuilder sb = new StringBuilder();
-        sb.append("Progress report for ").append(date).append("\n");
-        sb.append("Completed workouts: ").append(workoutCount).append("\n\n");
-        for (Map.Entry<String, BigDecimal> e : volumeByMuscle.entrySet()) {
-            sb.append(String.format("%-20s %10s%n", e.getKey(), e.getValue().toPlainString()));
+        sb.append("Progress report: ").append(from).append(" to ").append(to).append("\n");
+        sb.append("Completed workouts: ").append(workoutCount)
+          .append("   Sets: ").append(setCount).append("\n\n");
+
+        sb.append("PERSONAL RECORDS (heaviest kg)\n");
+        if (personalRecords.isEmpty()) {
+            sb.append("  none in this range\n");
         }
-        sb.append(String.format("%n%-20s %10s%n", "TOTAL", totalVolume.toPlainString()));
+        for (Map.Entry<String, BigDecimal> e : personalRecords.entrySet()) {
+            sb.append(String.format("  %-26s %8s%n", e.getKey(), e.getValue().toPlainString()));
+        }
+
+        sb.append("\nVOLUME BY MUSCLE GROUP (reps x kg)\n");
+        for (Map.Entry<String, BigDecimal> e : volumeByMuscle.entrySet()) {
+            sb.append(String.format("  %-26s %10s%n", e.getKey(), e.getValue().toPlainString()));
+        }
+        sb.append(String.format("%n  %-26s %10s%n", "TOTAL", totalVolume.toPlainString()));
         return sb.toString();
     }
 }

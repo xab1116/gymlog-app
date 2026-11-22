@@ -1,49 +1,115 @@
 package com.gymlog.ui;
 
 import com.gymlog.model.Workout;
+import com.gymlog.model.WorkoutSet;
+import com.gymlog.model.WorkoutStatus;
 import com.gymlog.service.WorkoutService;
 
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JSplitPane;
 import javax.swing.JTable;
-import javax.swing.table.DefaultTableModel;
+import javax.swing.ListSelectionModel;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 
-/** History tab: see all saved workouts. */
+/** History tab: all workouts on top, the sets of the selected workout below. */
 public class HistoryPanel extends JPanel {
+    private static final String[] FILTERS = {"All", "In progress", "Completed"};
+
     private final WorkoutService service;
-    private final DefaultTableModel model = new DefaultTableModel(
-            new String[]{"No.", "Date", "Status", "Volume (kg)"}, 0) {
-        @Override
-        public boolean isCellEditable(int row, int column) {
-            return false;
-        }
-    };
-    private final JTable table = new JTable(model);
+    private final JComboBox<String> filterBox = new JComboBox<>(FILTERS);
+    private final ReadOnlyTableModel workoutModel = new ReadOnlyTableModel(
+            new String[]{"No.", "Date", "Status", "Sets", "Volume (kg)"},
+            new Class<?>[]{Integer.class, LocalDate.class, String.class, Integer.class, BigDecimal.class});
+    private final JTable workoutTable = new JTable(workoutModel);
+    private final ReadOnlyTableModel setModel = new ReadOnlyTableModel(
+            new String[]{"#", "Exercise", "Muscle group", "Reps", "Weight (kg)", "Volume"},
+            new Class<?>[]{Integer.class, String.class, String.class, Integer.class,
+                    BigDecimal.class, BigDecimal.class});
+    private final JTable setTable = new JTable(setModel);
+    private List<Workout> shown = new ArrayList<>();
 
     public HistoryPanel(WorkoutService service) {
         this.service = service;
         setLayout(new BorderLayout(5, 5));
 
-        JPanel bottom = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        workoutTable.setAutoCreateRowSorter(true);
+        workoutTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+
+        JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT));
         JButton refreshButton = new JButton("Refresh");
-        bottom.add(refreshButton);
+        top.add(new JLabel("Show:"));
+        top.add(filterBox);
+        top.add(refreshButton);
 
-        add(new JScrollPane(table), BorderLayout.CENTER);
-        add(bottom, BorderLayout.SOUTH);
+        JScrollPane workoutScroll = new JScrollPane(workoutTable);
+        workoutScroll.setBorder(BorderFactory.createTitledBorder("Workouts"));
+        JScrollPane setScroll = new JScrollPane(setTable);
+        setScroll.setBorder(BorderFactory.createTitledBorder("Sets of the selected workout"));
+        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, workoutScroll, setScroll);
+        split.setResizeWeight(0.5);
 
+        add(top, BorderLayout.NORTH);
+        add(split, BorderLayout.CENTER);
+
+        filterBox.addActionListener(e -> refresh());
         refreshButton.addActionListener(e -> refresh());
+        workoutTable.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                loadSets();
+            }
+        });
     }
 
+    /** Reloads the workout list using the selected status filter. */
     public void refresh() {
-        BackgroundTask.run(this, null, service::findAll, workouts -> {
-            model.setRowCount(0);
-            for (Workout workout : workouts) {
-                model.addRow(new Object[]{workout.getId(), workout.getDate(), workout.getStatus(),
-                        workout.getTotalVolume().toPlainString()});
+        WorkoutStatus filter = switch (filterBox.getSelectedIndex()) {
+            case 1 -> WorkoutStatus.IN_PROGRESS;
+            case 2 -> WorkoutStatus.COMPLETED;
+            default -> null;
+        };
+        BackgroundTask.run(this, null, () -> service.findAll(filter), workouts -> {
+            shown = workouts;
+            setModel.setRowCount(0);
+            workoutModel.setRowCount(0);
+            for (Workout w : workouts) {
+                workoutModel.addRow(new Object[]{w.getId(), w.getDate(), w.getStatus().label(),
+                        w.getSetCount(), w.getTotalVolume()});
             }
         }, null);
+    }
+
+    private void loadSets() {
+        int viewRow = workoutTable.getSelectedRow();
+        if (viewRow < 0) {
+            setModel.setRowCount(0);
+            return;
+        }
+        int workoutId = shown.get(workoutTable.convertRowIndexToModel(viewRow)).getId();
+        BackgroundTask.run(this, null, () -> service.findSets(workoutId), sets -> {
+            if (workoutId != selectedWorkoutId()) {            // the user clicked another row meanwhile
+                return;
+            }
+            setModel.setRowCount(0);
+            int number = 1;
+            for (WorkoutSet set : sets) {
+                setModel.addRow(new Object[]{number++, set.getExercise().getName(),
+                        set.getExercise().getMuscleGroup(), set.getReps(), set.getWeightKg(), set.volume()});
+            }
+        }, null);
+    }
+
+    private int selectedWorkoutId() {
+        int viewRow = workoutTable.getSelectedRow();
+        return viewRow < 0 ? -1 : shown.get(workoutTable.convertRowIndexToModel(viewRow)).getId();
     }
 }

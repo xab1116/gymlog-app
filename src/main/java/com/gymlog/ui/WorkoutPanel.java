@@ -1,130 +1,217 @@
 package com.gymlog.ui;
 
-import com.gymlog.exception.ValidationException;
 import com.gymlog.model.Exercise;
+import com.gymlog.model.Workout;
 import com.gymlog.model.WorkoutSet;
 import com.gymlog.service.ExerciseService;
 import com.gymlog.service.WorkoutService;
 
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import javax.swing.JSpinner;
 import javax.swing.JTable;
 import javax.swing.JTextField;
-import javax.swing.SpinnerNumberModel;
-import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
+import java.awt.GridLayout;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Workout tab: build a list of sets, then save the workout. */
+/** Workout tab: start a workout, log sets one by one, then finish or discard it. */
 public class WorkoutPanel extends JPanel {
-    private final ExerciseService exerciseService;
     private final WorkoutService workoutService;
-    private final JComboBox<Exercise> exerciseBox = new JComboBox<>();
-    private final JSpinner repsSpinner = new JSpinner(new SpinnerNumberModel(10, 0, 99, 1));
-    private final JTextField weightField = new JTextField(6);
-    private final DefaultTableModel model = new DefaultTableModel(
-            new String[]{"Exercise", "Reps", "Weight (kg)", "Volume"}, 0) {
-        @Override
-        public boolean isCellEditable(int row, int column) {
-            return false;
-        }
-    };
-    private final JTable table = new JTable(model);
-    private final JLabel totalLabel = new JLabel("Total volume: 0.00");
-    private final JButton saveButton = new JButton("Save Workout");
-    private final List<WorkoutSet> sets = new ArrayList<>();
+    private final ExerciseService exerciseService;
 
-    public WorkoutPanel(ExerciseService exerciseService, WorkoutService workoutService) {
-        this.exerciseService = exerciseService;
+    private final JLabel statusLabel = new JLabel();
+    private final JButton startButton = new JButton("Start Workout");
+    private final JButton finishButton = new JButton("Finish Workout");
+    private final JButton discardButton = new JButton("Discard Workout");
+
+    private final JComboBox<Exercise> exerciseBox = new JComboBox<>();
+    private final JTextField repsField = new JTextField(4);
+    private final JTextField weightField = new JTextField(6);
+    private final JButton addSetButton = new JButton("Add Set");
+    private final JButton removeSetButton = new JButton("Remove Set");
+
+    private final ReadOnlyTableModel model = new ReadOnlyTableModel(
+            new String[]{"#", "Exercise", "Muscle group", "Reps", "Weight (kg)", "Volume"},
+            new Class<?>[]{Integer.class, String.class, String.class, Integer.class,
+                    BigDecimal.class, BigDecimal.class});
+    private final JTable table = new JTable(model);
+    private final JLabel totalLabel = new JLabel("Total volume: 0.00 kg");
+
+    private Workout current;                                   // null when no workout is in progress
+    private List<WorkoutSet> shown = new ArrayList<>();
+
+    /** Everything this tab needs, loaded together in the background. */
+    private record Data(Workout workout, List<WorkoutSet> sets, List<Exercise> exercises) {
+    }
+
+    public WorkoutPanel(WorkoutService workoutService, ExerciseService exerciseService) {
         this.workoutService = workoutService;
+        this.exerciseService = exerciseService;
         setLayout(new BorderLayout(5, 5));
 
-        JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        JButton addButton = new JButton("Add Set");
-        top.add(new JLabel("Exercise:"));
-        top.add(exerciseBox);
-        top.add(new JLabel("Reps:"));
-        top.add(repsSpinner);
-        top.add(new JLabel("Weight (kg):"));
-        top.add(weightField);
-        top.add(addButton);
+        JPanel statusRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        statusRow.add(statusLabel);
+        statusRow.add(startButton);
+        statusRow.add(finishButton);
+        statusRow.add(discardButton);
+
+        JPanel setRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        setRow.setBorder(BorderFactory.createTitledBorder("Log a set"));
+        setRow.add(new JLabel("Exercise:"));
+        setRow.add(exerciseBox);
+        setRow.add(new JLabel("Reps:"));
+        setRow.add(repsField);
+        setRow.add(new JLabel("Weight (kg):"));
+        setRow.add(weightField);
+        setRow.add(addSetButton);
+
+        JPanel top = new JPanel(new GridLayout(2, 1));
+        top.add(statusRow);
+        top.add(setRow);
 
         JPanel bottom = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        JButton removeButton = new JButton("Remove Selected");
-        bottom.add(removeButton);
-        bottom.add(saveButton);
+        bottom.add(removeSetButton);
         bottom.add(totalLabel);
 
         add(top, BorderLayout.NORTH);
         add(new JScrollPane(table), BorderLayout.CENTER);
         add(bottom, BorderLayout.SOUTH);
 
-        addButton.addActionListener(e -> addSet());
-        removeButton.addActionListener(e -> removeSet());
-        saveButton.addActionListener(e -> saveWorkout());
+        startButton.addActionListener(e -> startWorkout());
+        finishButton.addActionListener(e -> finishWorkout());
+        discardButton.addActionListener(e -> discardWorkout());
+        addSetButton.addActionListener(e -> addSet());
+        repsField.addActionListener(e -> addSet());           // Enter in either field also adds the set
+        weightField.addActionListener(e -> addSet());
+        removeSetButton.addActionListener(e -> removeSet());
+
+        showState();
     }
 
-    /** Reloads the exercise drop-down from the database. */
+    /** Reloads the current workout, its sets, and the active exercises from the database. */
     public void refresh() {
-        BackgroundTask.run(this, null, exerciseService::findAll, exercises -> {
-            exerciseBox.removeAllItems();
-            exercises.forEach(exerciseBox::addItem);
-        }, null);
+        BackgroundTask.run(this, null, () -> {
+            Workout workout = workoutService.current();
+            List<WorkoutSet> sets = workout == null ? List.of() : workoutService.findSets(workout.getId());
+            return new Data(workout, sets, exerciseService.findActive());
+        }, this::show, null);
+    }
+
+    private void show(Data data) {
+        Exercise selected = (Exercise) exerciseBox.getSelectedItem();
+        exerciseBox.removeAllItems();
+        data.exercises().forEach(exerciseBox::addItem);
+        if (selected != null) {                                // keep the same exercise selected
+            for (Exercise e : data.exercises()) {
+                if (e.getId() == selected.getId()) {
+                    exerciseBox.setSelectedItem(e);
+                }
+            }
+        }
+
+        current = data.workout();
+        shown = data.sets();
+        model.setRowCount(0);
+        BigDecimal total = BigDecimal.ZERO;
+        int number = 1;
+        for (WorkoutSet set : shown) {
+            model.addRow(new Object[]{number++, set.getExercise().getName(), set.getExercise().getMuscleGroup(),
+                    set.getReps(), set.getWeightKg(), set.volume()});
+            total = total.add(set.volume());
+        }
+        totalLabel.setText("Total volume: " + total.toPlainString() + " kg   Sets: "
+                + shown.size() + " / " + WorkoutService.MAX_SETS);
+        showState();
+    }
+
+    /** Turns buttons on or off depending on whether a workout is in progress. */
+    private void showState() {
+        boolean active = current != null;
+        statusLabel.setText(active
+                ? "Workout #" + current.getId() + " started " + current.getDate() + " (in progress)"
+                : "No workout in progress.");
+        startButton.setEnabled(!active);
+        finishButton.setEnabled(active);
+        discardButton.setEnabled(active);
+        addSetButton.setEnabled(active);
+        removeSetButton.setEnabled(active);
+        exerciseBox.setEnabled(active);
+        repsField.setEnabled(active);
+        weightField.setEnabled(active);
+    }
+
+    private void startWorkout() {
+        BackgroundTask.run(this, startButton, workoutService::start, workout -> refresh(), this::refresh);
     }
 
     private void addSet() {
+        if (current == null || !addSetButton.isEnabled()) {   // ignore Enter while a save is running
+            return;
+        }
+        int workoutId = current.getId();
         Exercise exercise = (Exercise) exerciseBox.getSelectedItem();
-        if (exercise == null) {
-            return;
-        }
-        int reps = (Integer) repsSpinner.getValue();
-        BigDecimal weight;
-        try {
-            workoutService.validateReps(reps);
-            weight = workoutService.parseWeight(weightField.getText());
-        } catch (ValidationException e) {
-            BackgroundTask.showError(this, e);
-            return;
-        }
-        sets.add(new WorkoutSet(exercise, reps, weight));
-        showSets();
+        String reps = repsField.getText();
+        String weight = weightField.getText();
+        BackgroundTask.run(this, addSetButton, () -> {
+            workoutService.addSet(workoutId, exercise, reps, weight);
+            return null;
+        }, done -> {
+            repsField.setText("");                             // weight usually stays the same, so keep it
+            repsField.requestFocusInWindow();
+            refresh();
+        }, this::refresh);
     }
 
     private void removeSet() {
         int row = table.getSelectedRow();
-        if (row >= 0) {
-            sets.remove(row);
-            showSets();
+        if (row < 0) {
+            JOptionPane.showMessageDialog(this, "Select a set first.");
+            return;
         }
+        int workoutId = current.getId();
+        int setId = shown.get(row).getId();
+        BackgroundTask.run(this, removeSetButton, () -> {
+            workoutService.removeSet(workoutId, setId);
+            return null;
+        }, done -> refresh(), this::refresh);
     }
 
-    private void showSets() {
-        model.setRowCount(0);
-        BigDecimal total = BigDecimal.ZERO;
-        for (WorkoutSet set : sets) {
-            model.addRow(new Object[]{set.getExercise().getName(), set.getReps(),
-                    set.getWeightKg().toPlainString(), set.volume().toPlainString()});
-            total = total.add(set.volume());
+    private void finishWorkout() {
+        int answer = JOptionPane.showConfirmDialog(this,
+                "Finish this workout? Its sets can no longer be changed.", "Finish Workout",
+                JOptionPane.YES_NO_OPTION);
+        if (answer != JOptionPane.YES_OPTION) {
+            return;
         }
-        totalLabel.setText("Total volume: " + total.toPlainString());
+        int workoutId = current.getId();
+        BackgroundTask.run(this, finishButton, () -> {
+            workoutService.finish(workoutId);
+            return null;
+        }, done -> {
+            JOptionPane.showMessageDialog(this, "Workout #" + workoutId + " saved to History.");
+            refresh();
+        }, this::refresh);
     }
 
-    private void saveWorkout() {
-        List<WorkoutSet> requested = new ArrayList<>(sets);
-        BackgroundTask.run(this, saveButton,
-                () -> workoutService.saveWorkout(requested),
-                workoutId -> {
-                    JOptionPane.showMessageDialog(this, "Workout #" + workoutId + " saved.");
-                    sets.clear();
-                    showSets();
-                }, this::refresh);
+    private void discardWorkout() {
+        int answer = JOptionPane.showConfirmDialog(this,
+                "Discard this workout and all " + shown.size() + " sets?", "Discard Workout",
+                JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (answer != JOptionPane.YES_OPTION) {
+            return;
+        }
+        int workoutId = current.getId();
+        BackgroundTask.run(this, discardButton, () -> {
+            workoutService.discard(workoutId);
+            return null;
+        }, done -> refresh(), this::refresh);
     }
 }

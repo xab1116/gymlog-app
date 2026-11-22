@@ -6,6 +6,7 @@ import com.gymlog.model.Workout;
 import com.gymlog.model.WorkoutSet;
 import com.gymlog.model.WorkoutStatus;
 
+import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.Date;
 import java.sql.PreparedStatement;
@@ -17,60 +18,65 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class JdbcWorkoutDao implements WorkoutDao {
-    /** Workout columns plus the volume added up from its sets (volume is not a stored column). */
-    private static final String WORKOUT_SELECT =
-            "SELECT w.id, w.workout_date, w.status, COALESCE(SUM(s.reps * s.weight_kg), 0) AS volume "
+    /** Workout columns plus a set count and volume added up from workout_set. */
+    private static final String SUMMARY_SELECT =
+            "SELECT w.id, w.workout_date, w.status, COUNT(s.id) AS set_count, "
+            + "COALESCE(SUM(s.reps * s.weight_kg), 0) AS volume "
             + "FROM workout w LEFT JOIN workout_set s ON s.workout_id = w.id ";
-    private static final String WORKOUT_GROUP = " GROUP BY w.id, w.workout_date, w.status";
+    private static final String SUMMARY_GROUP = " GROUP BY w.id, w.workout_date, w.status";
+
+    /** Set columns plus the exercise they belong to. */
+    private static final String SET_SELECT =
+            "SELECT s.id, s.workout_id, s.reps, s.weight_kg, "
+            + "e.id AS exercise_id, e.name, e.muscle_group, e.active "
+            + "FROM workout_set s JOIN exercise e ON e.id = s.exercise_id ";
 
     @Override
-    public int insert(Workout workout) {
-        try (Connection con = DbConnection.getConnection()) {
-            con.setAutoCommit(false);                       // start the transaction
-            try {
-                int workoutId = insertWorkoutRow(con, workout);
-                insertSets(con, workoutId, workout);
-                con.commit();                               // both parts saved together
-                return workoutId;
-            } catch (SQLException e) {
-                con.rollback();                             // or neither is saved
-                throw e;
-            }
-        } catch (SQLException e) {
-            throw new DataAccessException("Could not save the workout", e);
-        }
-    }
-
-    private int insertWorkoutRow(Connection con, Workout workout) throws SQLException {
+    public int insert(LocalDate date, WorkoutStatus status) {
         String sql = "INSERT INTO workout (workout_date, status) VALUES (?, ?)";
-        try (PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-            ps.setDate(1, Date.valueOf(workout.getDate()));
-            ps.setString(2, workout.getStatus().name());
+        try (Connection con = DbConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            ps.setDate(1, Date.valueOf(date));
+            ps.setString(2, status.name());
             ps.executeUpdate();
             try (ResultSet keys = ps.getGeneratedKeys()) {
                 keys.next();
                 return keys.getInt(1);
             }
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not start the workout", e);
         }
     }
 
-    private void insertSets(Connection con, int workoutId, Workout workout) throws SQLException {
-        String sql = "INSERT INTO workout_set (workout_id, exercise_id, reps, weight_kg) VALUES (?, ?, ?, ?)";
-        try (PreparedStatement ps = con.prepareStatement(sql)) {
-            for (WorkoutSet set : workout.getSets()) {
-                ps.setInt(1, workoutId);
-                ps.setInt(2, set.getExercise().getId());
-                ps.setInt(3, set.getReps());
-                ps.setBigDecimal(4, set.getWeightKg());
-                ps.addBatch();
-            }
-            ps.executeBatch();
+    @Override
+    public Workout findById(int id) {
+        String sql = SUMMARY_SELECT + "WHERE w.id = ?" + SUMMARY_GROUP;
+        try (Connection con = DbConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, id);
+            List<Workout> rows = readWorkouts(ps);
+            return rows.isEmpty() ? null : rows.get(0);
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not read the workout", e);
+        }
+    }
+
+    @Override
+    public Workout findInProgress() {
+        String sql = SUMMARY_SELECT + "WHERE w.status = ?" + SUMMARY_GROUP + " ORDER BY w.id LIMIT 1";
+        try (Connection con = DbConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, WorkoutStatus.IN_PROGRESS.name());
+            List<Workout> rows = readWorkouts(ps);
+            return rows.isEmpty() ? null : rows.get(0);
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not read the current workout", e);
         }
     }
 
     @Override
     public List<Workout> findAll() {
-        String sql = WORKOUT_SELECT + WORKOUT_GROUP + " ORDER BY w.id DESC";
+        String sql = SUMMARY_SELECT + SUMMARY_GROUP + " ORDER BY w.workout_date DESC, w.id DESC";
         try (Connection con = DbConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
             return readWorkouts(ps);
@@ -80,33 +86,96 @@ public class JdbcWorkoutDao implements WorkoutDao {
     }
 
     @Override
-    public List<Workout> findCompletedByDate(LocalDate date) {
-        String sql = WORKOUT_SELECT + "WHERE w.status = 'COMPLETED' AND w.workout_date = ?" + WORKOUT_GROUP;
+    public List<WorkoutSet> findSets(int workoutId) {
+        String sql = SET_SELECT + "WHERE s.workout_id = ? ORDER BY s.id";
         try (Connection con = DbConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setDate(1, Date.valueOf(date));
-            List<Workout> workouts = readWorkouts(ps);
-            for (Workout workout : workouts) {
-                loadSets(con, workout);                     // one small query per workout: simple, not fastest
-            }
-            return workouts;
+            ps.setInt(1, workoutId);
+            return readSets(ps);
         } catch (SQLException e) {
-            throw new DataAccessException("Could not read the completed workouts", e);
+            throw new DataAccessException("Could not read the sets", e);
         }
     }
 
-    private void loadSets(Connection con, Workout workout) throws SQLException {
-        String sql = "SELECT s.reps, s.weight_kg, e.id, e.name, e.muscle_group, e.active "
-                + "FROM workout_set s JOIN exercise e ON e.id = s.exercise_id WHERE s.workout_id = ?";
-        try (PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setInt(1, workout.getId());
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    Exercise exercise = new Exercise(rs.getInt("id"), rs.getString("name"),
-                            rs.getString("muscle_group"), rs.getBoolean("active"));
-                    workout.getSets().add(new WorkoutSet(exercise, rs.getInt("reps"), rs.getBigDecimal("weight_kg")));
-                }
+    @Override
+    public int insertSet(int workoutId, int exerciseId, int reps, BigDecimal weightKg) {
+        String sql = "INSERT INTO workout_set (workout_id, exercise_id, reps, weight_kg) VALUES (?, ?, ?, ?)";
+        try (Connection con = DbConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            ps.setInt(1, workoutId);
+            ps.setInt(2, exerciseId);
+            ps.setInt(3, reps);
+            ps.setBigDecimal(4, weightKg);
+            ps.executeUpdate();
+            try (ResultSet keys = ps.getGeneratedKeys()) {
+                keys.next();
+                return keys.getInt(1);
             }
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not save the set", e);
+        }
+    }
+
+    @Override
+    public boolean deleteSet(int workoutId, int setId) {
+        String sql = "DELETE FROM workout_set WHERE id = ? AND workout_id = ?";
+        try (Connection con = DbConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, setId);
+            ps.setInt(2, workoutId);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not remove the set", e);
+        }
+    }
+
+    @Override
+    public boolean updateStatus(int id, WorkoutStatus expected, WorkoutStatus target) {
+        String sql = "UPDATE workout SET status = ? WHERE id = ? AND status = ?";
+        try (Connection con = DbConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, target.name());
+            ps.setInt(2, id);
+            ps.setString(3, expected.name());
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not update the workout status", e);
+        }
+    }
+
+    @Override
+    public boolean delete(int id) {
+        try (Connection con = DbConnection.getConnection()) {
+            con.setAutoCommit(false);                       // start the transaction
+            try (PreparedStatement sets = con.prepareStatement("DELETE FROM workout_set WHERE workout_id = ?");
+                 PreparedStatement workout = con.prepareStatement("DELETE FROM workout WHERE id = ?")) {
+                sets.setInt(1, id);
+                sets.executeUpdate();                       // sets first, because of the foreign key
+                workout.setInt(1, id);
+                boolean found = workout.executeUpdate() > 0;
+                con.commit();                               // both deletes saved together
+                return found;
+            } catch (SQLException e) {
+                con.rollback();                             // or neither is saved
+                throw e;
+            }
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not discard the workout", e);
+        }
+    }
+
+    @Override
+    public List<WorkoutSet> findCompletedSets(LocalDate from, LocalDate to) {
+        String sql = SET_SELECT + "JOIN workout w ON w.id = s.workout_id "
+                + "WHERE w.status = ? AND w.workout_date BETWEEN ? AND ? ORDER BY s.id";
+        try (Connection con = DbConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, WorkoutStatus.COMPLETED.name());
+            ps.setDate(2, Date.valueOf(from));
+            ps.setDate(3, Date.valueOf(to));
+            return readSets(ps);
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not read the report data", e);
         }
     }
 
@@ -115,9 +184,23 @@ public class JdbcWorkoutDao implements WorkoutDao {
         try (ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
                 workouts.add(new Workout(rs.getInt("id"), rs.getDate("workout_date").toLocalDate(),
-                        WorkoutStatus.valueOf(rs.getString("status")), rs.getBigDecimal("volume")));
+                        WorkoutStatus.valueOf(rs.getString("status")),
+                        rs.getInt("set_count"), rs.getBigDecimal("volume")));
             }
         }
         return workouts;
+    }
+
+    private static List<WorkoutSet> readSets(PreparedStatement ps) throws SQLException {
+        List<WorkoutSet> sets = new ArrayList<>();
+        try (ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                Exercise exercise = new Exercise(rs.getInt("exercise_id"), rs.getString("name"),
+                        rs.getString("muscle_group"), rs.getBoolean("active"));
+                sets.add(new WorkoutSet(rs.getInt("id"), rs.getInt("workout_id"), exercise,
+                        rs.getInt("reps"), rs.getBigDecimal("weight_kg")));
+            }
+        }
+        return sets;
     }
 }
