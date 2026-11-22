@@ -68,6 +68,7 @@ public class MainFrame extends JFrame {
         add(content, BorderLayout.CENTER);
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         setSize(1200, 780);
+        setMinimumSize(new Dimension(1200, 760));            // smaller than this, the calendar and cards get cut off
         setLocationRelativeTo(null);
 
         showScreen("Dashboard");
@@ -130,7 +131,7 @@ public class MainFrame extends JFrame {
         String from = fromField.getText();
         String to = toField.getText();
         BackgroundTask.run(this, reportButton, () -> workoutService.report(from, to), report -> {
-            JTextArea text = new JTextArea(report.toText(), 18, 45);
+            JTextArea text = new JTextArea(report.toText(), 18, 72);   // 72 columns fit a 50-character name
             text.setEditable(false);
             text.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
             JOptionPane.showMessageDialog(this, new JScrollPane(text), "Progress Report",
