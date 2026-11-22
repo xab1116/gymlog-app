@@ -2,6 +2,15 @@
 
 A Java Swing + JDBC + MySQL application for logging gym workouts set by set.
 
+## Screenshots
+| Dashboard | Workout |
+| --- | --- |
+| ![Dashboard](documentation/screenshots/dashboard.png) | ![Workout](documentation/screenshots/workout.png) |
+
+| Exercises | History |
+| --- | --- |
+| ![Exercises](documentation/screenshots/exercises.png) | ![History](documentation/screenshots/history.png) |
+
 ## Setup
 1. Install JDK 21, Maven 3.9, and MySQL 8.0.16 or later.
 2. Create the database and user:
