@@ -17,7 +17,9 @@ public class WeekBarChart extends JPanel {
     public WeekBarChart() {
         setOpaque(false);
         setFont(Theme.BODY);
-        setPreferredSize(new Dimension(360, 200));
+        // A small starting size; the layout stretches the chart to fill its box.
+        // (360 made the dashboard too wide for a 1024-pixel window.)
+        setPreferredSize(new Dimension(260, 200));
     }
 
     public void setCounts(int[] counts) {

@@ -21,7 +21,9 @@ import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Dimension;
+import java.awt.GraphicsEnvironment;
 import java.awt.GridLayout;
+import java.awt.Rectangle;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -58,7 +60,13 @@ public class MainFrame extends JFrame {
         exercisePanel = new ExercisePanel(exerciseService);
         historyPanel = new HistoryPanel(workoutService);
 
-        content.add(dashboardPanel, "Dashboard");            // the name is how CardLayout finds it
+        // The dashboard sits in a scroll pane: on a small window (a 1280x720 projector) the calendar
+        // is wider than the screen, so a scroll bar appears instead of the calendar being cut off.
+        JScrollPane dashboardScroll = new JScrollPane(dashboardPanel);
+        dashboardScroll.setBorder(null);
+        dashboardScroll.getVerticalScrollBar().setUnitIncrement(16);     // normal mouse-wheel speed
+        dashboardScroll.getHorizontalScrollBar().setUnitIncrement(16);
+        content.add(dashboardScroll, "Dashboard");           // the name is how CardLayout finds it
         content.add(workoutPanel, "Workout");
         content.add(exercisePanel, "Exercises");
         content.add(historyPanel, "History");
@@ -68,8 +76,10 @@ public class MainFrame extends JFrame {
         add(buildSidebar(), BorderLayout.WEST);
         add(content, BorderLayout.CENTER);
         setDefaultCloseOperation(EXIT_ON_CLOSE);
-        setSize(1200, 780);
-        setMinimumSize(new Dimension(1200, 760));            // smaller than this, the calendar and cards get cut off
+        // Start at 1200 x 780, but never bigger than the usable screen (screen minus menu bar and dock).
+        Rectangle screen = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        setSize(Math.min(1200, screen.width), Math.min(780, screen.height));
+        setMinimumSize(new Dimension(1024, 640));            // fits a 1280 x 720 projector
         setLocationRelativeTo(null);
 
         showScreen("Dashboard");
