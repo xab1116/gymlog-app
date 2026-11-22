@@ -33,7 +33,7 @@ public class WorkoutPanel extends JPanel {
     private final JButton discardButton = new JButton("Discard Workout");
 
     private final JComboBox<Exercise> exerciseBox = new JComboBox<>();
-    private final JTextField repsField = new JTextField(4);
+    private final JComboBox<Integer> repsBox = new JComboBox<>();
     private final JTextField weightField = new JTextField(6);
     private final JButton addSetButton = new JButton("Add Set");
     private final JButton removeSetButton = new JButton("Remove Set");
@@ -72,12 +72,20 @@ public class WorkoutPanel extends JPanel {
             exerciseBox.setToolTipText(selected == null ? null : selected.toString());
         });
 
+        // Reps drop-down: only 1 to 50 can be picked (BR-02). The numbers come from the service,
+        // so the drop-down and the rule can never disagree. The service still checks the value too.
+        for (int r = WorkoutService.MIN_REPS; r <= WorkoutService.MAX_REPS; r++) {
+            repsBox.addItem(r);
+        }
+        repsBox.setSelectedItem(10);                           // a common starting point
+        repsBox.setMaximumRowCount(12);                        // show 12 numbers at a time, then scroll
+
         JPanel setRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
         setRow.setBorder(BorderFactory.createTitledBorder("Log a set"));
         setRow.add(new JLabel("Exercise:"));
         setRow.add(exerciseBox);
         setRow.add(new JLabel("Reps:"));
-        setRow.add(repsField);
+        setRow.add(repsBox);
         setRow.add(new JLabel("Weight (kg):"));
         setRow.add(weightField);
         setRow.add(addSetButton);
@@ -98,8 +106,7 @@ public class WorkoutPanel extends JPanel {
         finishButton.addActionListener(e -> finishWorkout());
         discardButton.addActionListener(e -> discardWorkout());
         addSetButton.addActionListener(e -> addSet());
-        repsField.addActionListener(e -> addSet());           // Enter in either field also adds the set
-        weightField.addActionListener(e -> addSet());
+        weightField.addActionListener(e -> addSet());         // Enter in the weight field also adds the set
         removeSetButton.addActionListener(e -> removeSet());
 
         showState();
@@ -144,7 +151,7 @@ public class WorkoutPanel extends JPanel {
         } else if (data.exercises().isEmpty()) {
             table.setEmptyMessage("No active exercises. Add one on the Exercises screen first.");
         } else {
-            table.setEmptyMessage("No sets yet. Choose an exercise, enter reps and weight, then click Add Set.");
+            table.setEmptyMessage("No sets yet. Choose an exercise and reps, enter the weight, then click Add Set.");
         }
         showState();
     }
@@ -161,7 +168,7 @@ public class WorkoutPanel extends JPanel {
         addSetButton.setEnabled(active);
         removeSetButton.setEnabled(active);
         exerciseBox.setEnabled(active);
-        repsField.setEnabled(active);
+        repsBox.setEnabled(active);
         weightField.setEnabled(active);
     }
 
@@ -175,16 +182,12 @@ public class WorkoutPanel extends JPanel {
         }
         int workoutId = current.getId();
         Exercise exercise = (Exercise) exerciseBox.getSelectedItem();
-        String reps = repsField.getText();
+        String reps = String.valueOf(repsBox.getSelectedItem());   // the service takes text, like the weight
         String weight = weightField.getText();
         BackgroundTask.run(this, addSetButton, () -> {
             workoutService.addSet(workoutId, exercise, reps, weight);
             return null;
-        }, done -> {
-            repsField.setText("");                             // weight usually stays the same, so keep it
-            repsField.requestFocusInWindow();
-            refresh();
-        }, this::refresh);
+        }, done -> refresh(), this::refresh);                  // reps and weight stay as they are for the next set
     }
 
     private void removeSet() {

@@ -51,7 +51,7 @@ completedPerDayInYear() -> JdbcWorkoutDao.findCompletedTotals() / countCompleted
 | ID | Rule | Where |
 | --- | --- | --- |
 | BR-01 | Exercise name unique and not blank (max 50 characters) | ExerciseService.add()/update(), UNIQUE constraint |
-| BR-02 | Reps per set 1 to 50 | WorkoutService.parseReps(), CHECK constraint |
+| BR-02 | Reps per set 1 to 50 | WorkoutPanel reps drop-down (only offers 1 to 50), WorkoutService.parseReps(), CHECK constraint |
 | BR-03 | Weight 0 to 500 kg, 0 = bodyweight | WorkoutService.parseWeight(), CHECK constraint |
 | BR-04 | Only active exercises can be logged | WorkoutService.addSet() |
 | BR-05 | Only one workout can be in progress at a time | WorkoutService.start() |
