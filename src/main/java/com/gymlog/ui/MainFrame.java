@@ -28,6 +28,7 @@ public class MainFrame extends JFrame {
     private final ExercisePanel exercisePanel;
     private final WorkoutPanel workoutPanel;
     private final HistoryPanel historyPanel;
+    private final DashboardPanel dashboardPanel;
     private final JButton reportButton = new JButton("Progress Report");
 
     public MainFrame() {
@@ -41,16 +42,19 @@ public class MainFrame extends JFrame {
         workoutPanel = new WorkoutPanel(workoutService, exerciseService);
         exercisePanel = new ExercisePanel(exerciseService);
         historyPanel = new HistoryPanel(workoutService);
+        dashboardPanel = new DashboardPanel(workoutService);
 
         JTabbedPane tabs = new JTabbedPane();
         tabs.addTab("Workout", workoutPanel);
         tabs.addTab("Exercises", exercisePanel);
         tabs.addTab("History", historyPanel);
+        tabs.addTab("Dashboard", dashboardPanel);
         tabs.addChangeListener(e -> {                        // always show fresh data when a tab opens
             switch (tabs.getSelectedIndex()) {
                 case 0 -> workoutPanel.refresh();
                 case 1 -> exercisePanel.refresh();
-                default -> historyPanel.refresh();
+                case 2 -> historyPanel.refresh();
+                default -> dashboardPanel.refresh();
             }
         });
 
