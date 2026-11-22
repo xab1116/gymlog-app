@@ -28,14 +28,23 @@ A Java Swing + JDBC + MySQL application for logging gym workouts set by set.
 ```
 src/main/java/com/gymlog/
   Main.java
-  ui/         MainFrame, WorkoutPanel, ExercisePanel, HistoryPanel, BackgroundTask, ReadOnlyTableModel
+  ui/         MainFrame, DashboardPanel, WorkoutPanel, ExercisePanel, HistoryPanel, BackgroundTask,
+              ReadOnlyTableModel, Theme, NavButton, RoundedPanel, StatCard, WeekBarChart, YearCalendar
   service/    ExerciseService, WorkoutService
-  model/      Exercise, Workout, WorkoutSet, WorkoutStatus
+  model/      Exercise, Workout, WorkoutSet, WorkoutStatus, DashboardStats
   dao/        ExerciseDao, JdbcExerciseDao, WorkoutDao, JdbcWorkoutDao, DbConnection
   exception/  ValidationException, DomainException, NotFoundException, DataAccessException
   report/     ProgressReport
 db/           schema.sql, seed_data.sql
 ```
+
+## Screens
+A dark sidebar (MainFrame + CardLayout) switches between Dashboard, Workout, Exercises, and History.
+The Dashboard shows totals for completed workouts (workouts, sets, reps, kg lifted = reps x weight),
+a bar chart of completed workouts per day this week, and a yearly workout calendar.
+The cards, chart, and calendar are drawn with paintComponent / Graphics2D (no chart library).
+Data path: DashboardPanel.refresh() -> BackgroundTask -> WorkoutService.dashboardStats() / completedPerDayThisWeek() /
+completedPerDayInYear() -> JdbcWorkoutDao.findCompletedTotals() / countCompletedPerDay() -> MySQL.
 
 ## Business rules
 | ID | Rule | Where |
