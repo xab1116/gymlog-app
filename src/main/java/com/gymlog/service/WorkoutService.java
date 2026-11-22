@@ -14,9 +14,12 @@ import com.gymlog.report.ProgressReport;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.time.temporal.TemporalAdjusters;
 import java.util.List;
+import java.util.Map;
 
 /** Business rules for workouts and sets: BR-02, BR-03, BR-04, BR-05, BR-06, BR-08. */
 public class WorkoutService {
@@ -130,6 +133,22 @@ public class WorkoutService {
     /** Totals for the four dashboard cards (completed workouts only). */
     public DashboardStats dashboardStats() {
         return workoutDao.findCompletedTotals();
+    }
+
+    /** Completed workouts on each day of the current week. Index 0 = Monday ... 6 = Sunday. */
+    public int[] completedPerDayThisWeek() {
+        LocalDate monday = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        Map<LocalDate, Integer> perDay = workoutDao.countCompletedPerDay(monday, monday.plusDays(6));
+        int[] counts = new int[7];
+        for (int i = 0; i < 7; i++) {
+            counts[i] = perDay.getOrDefault(monday.plusDays(i), 0);   // 0 when no workout that day
+        }
+        return counts;
+    }
+
+    /** Completed workouts per date for the whole year (for the calendar). */
+    public Map<LocalDate, Integer> completedPerDayInYear(int year) {
+        return workoutDao.countCompletedPerDay(LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31));
     }
 
     /** BR-02: reps must be a whole number from 1 to 50. */

@@ -16,7 +16,9 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class JdbcWorkoutDao implements WorkoutDao {
     /** Workout columns plus a set count and volume added up from workout_set. */
@@ -197,6 +199,27 @@ public class JdbcWorkoutDao implements WorkoutDao {
             }
         } catch (SQLException e) {
             throw new DataAccessException("Could not read the dashboard totals", e);
+        }
+    }
+
+    @Override
+    public Map<LocalDate, Integer> countCompletedPerDay(LocalDate from, LocalDate to) {
+        String sql = "SELECT workout_date, COUNT(*) AS workouts FROM workout "
+                + "WHERE status = ? AND workout_date BETWEEN ? AND ? GROUP BY workout_date";
+        try (Connection con = DbConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, WorkoutStatus.COMPLETED.name());
+            ps.setDate(2, Date.valueOf(from));
+            ps.setDate(3, Date.valueOf(to));
+            Map<LocalDate, Integer> perDay = new HashMap<>();
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    perDay.put(rs.getDate("workout_date").toLocalDate(), rs.getInt("workouts"));
+                }
+            }
+            return perDay;
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not read the workout calendar", e);
         }
     }
 

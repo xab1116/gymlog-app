@@ -8,6 +8,7 @@ import com.gymlog.model.WorkoutStatus;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 /** What the service layer needs from the workout and workout_set tables. Implemented with JDBC. */
 public interface WorkoutDao {
@@ -46,4 +47,10 @@ public interface WorkoutDao {
 
     /** Dashboard cards: workouts, sets, reps, and kg lifted, counting COMPLETED workouts only. */
     DashboardStats findCompletedTotals();
+
+    /**
+     * Dashboard chart and calendar: how many COMPLETED workouts fall on each date from..to.
+     * Dates with no workout are not in the map.
+     */
+    Map<LocalDate, Integer> countCompletedPerDay(LocalDate from, LocalDate to);
 }
