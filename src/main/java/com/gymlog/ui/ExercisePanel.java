@@ -4,86 +4,173 @@ import com.gymlog.model.Exercise;
 import com.gymlog.service.ExerciseService;
 
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
-import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
+import java.util.ArrayList;
 import java.util.List;
 
-/** Exercises tab: view the exercises and add new ones. */
+/** Exercises tab: view, search, filter, add, edit, and delete exercises. */
 public class ExercisePanel extends JPanel {
-    private final ExerciseService service;
-    private final DefaultTableModel model = new DefaultTableModel(
-            new String[]{"Name", "Muscle group"}, 0) {
-        @Override
-        public boolean isCellEditable(int row, int column) {
-            return false;
-        }
-    };
-    private final JTable table = new JTable(model);
+    private static final String ALL = "All";
 
-    private record Form(String name, String muscleGroup) {
+    private final ExerciseService service;
+    private final JTextField searchField = new JTextField(15);
+    private final JComboBox<String> groupBox = new JComboBox<>();
+    private final ReadOnlyTableModel model = new ReadOnlyTableModel(
+            new String[]{"Name", "Muscle group", "Active"},
+            new Class<?>[]{String.class, String.class, String.class});
+    private final JTable table = new JTable(model);
+    private List<Exercise> shown = new ArrayList<>();
+
+    private record Form(String name, String muscleGroup, boolean active) {
     }
 
     public ExercisePanel(ExerciseService service) {
         this.service = service;
         setLayout(new BorderLayout(5, 5));
 
+        groupBox.addItem(ALL);
+        ExerciseService.MUSCLE_GROUPS.forEach(groupBox::addItem);
+        table.setAutoCreateRowSorter(true);                    // click a header to sort
+
+        JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        JButton searchButton = new JButton("Search");
+        JButton clearButton = new JButton("Clear");
+        top.add(new JLabel("Name:"));
+        top.add(searchField);
+        top.add(new JLabel("Muscle group:"));
+        top.add(groupBox);
+        top.add(searchButton);
+        top.add(clearButton);
+
         JPanel bottom = new JPanel(new FlowLayout(FlowLayout.LEFT));
         JButton addButton = new JButton("Add Exercise");
+        JButton editButton = new JButton("Edit");
+        JButton deleteButton = new JButton("Delete");
         bottom.add(addButton);
+        bottom.add(editButton);
+        bottom.add(deleteButton);
 
+        add(top, BorderLayout.NORTH);
         add(new JScrollPane(table), BorderLayout.CENTER);
         add(bottom, BorderLayout.SOUTH);
 
+        searchButton.addActionListener(e -> refresh());
+        searchField.addActionListener(e -> refresh());        // Enter in the search box also searches
+        groupBox.addActionListener(e -> refresh());
+        clearButton.addActionListener(e -> {
+            searchField.setText("");
+            groupBox.setSelectedItem(ALL);                     // this also triggers refresh()
+        });
         addButton.addActionListener(e -> addExercise());
+        editButton.addActionListener(e -> editExercise());
+        deleteButton.addActionListener(e -> deleteExercise());
     }
 
-    /** Reloads the table from the database. */
+    /** Reloads the table using the current search filters. */
     public void refresh() {
-        BackgroundTask.run(this, null, service::findAll, this::show, null);
+        String keyword = searchField.getText();
+        String group = selectedGroup();
+        BackgroundTask.run(this, null, () -> service.search(keyword, group), this::show, null);
     }
 
     private void show(List<Exercise> exercises) {
+        shown = exercises;
         model.setRowCount(0);
-        for (Exercise exercise : exercises) {
-            model.addRow(new Object[]{exercise.getName(), exercise.getMuscleGroup()});
+        for (Exercise exercise : shown) {
+            model.addRow(new Object[]{exercise.getName(), exercise.getMuscleGroup(),
+                    exercise.isActive() ? "Yes" : "No"});
         }
     }
 
+    private String selectedGroup() {
+        Object selected = groupBox.getSelectedItem();
+        return selected == null || ALL.equals(selected) ? "" : selected.toString();
+    }
+
     private void addExercise() {
-        Form form = openForm();
+        Form form = openForm(null);
         if (form == null) {
             return;
         }
         BackgroundTask.run(this, null, () -> {
-            service.add(form.name(), form.muscleGroup());
+            service.add(form.name(), form.muscleGroup(), form.active());
             return null;
         }, done -> refresh(), null);
     }
 
-    /** Shows the Add form. Returns null if the user cancels. */
-    private Form openForm() {
-        JTextField name = new JTextField(20);
-        JTextField muscleGroup = new JTextField(20);
+    private void editExercise() {
+        Exercise selected = selectedExercise();
+        if (selected == null) {
+            return;
+        }
+        Form form = openForm(selected);
+        if (form == null) {
+            return;
+        }
+        BackgroundTask.run(this, null, () -> {
+            service.update(selected.getId(), form.name(), form.muscleGroup(), form.active());
+            return null;
+        }, done -> refresh(), this::refresh);
+    }
+
+    private void deleteExercise() {
+        Exercise selected = selectedExercise();
+        if (selected == null) {
+            return;
+        }
+        int answer = JOptionPane.showConfirmDialog(this, "Delete " + selected.getName() + "?",
+                "Delete Exercise", JOptionPane.YES_NO_OPTION);
+        if (answer != JOptionPane.YES_OPTION) {
+            return;
+        }
+        BackgroundTask.run(this, null, () -> {
+            service.delete(selected.getId());
+            return null;
+        }, done -> refresh(), this::refresh);
+    }
+
+    private Exercise selectedExercise() {
+        int viewRow = table.getSelectedRow();
+        if (viewRow < 0) {
+            JOptionPane.showMessageDialog(this, "Select an exercise first.");
+            return null;
+        }
+        return shown.get(table.convertRowIndexToModel(viewRow));   // the table may be sorted
+    }
+
+    /** Shows the Add/Edit form. Returns null if the user cancels. */
+    private Form openForm(Exercise existing) {
+        JTextField name = new JTextField(existing == null ? "" : existing.getName(), 20);
+        JComboBox<String> group = new JComboBox<>(ExerciseService.MUSCLE_GROUPS.toArray(new String[0]));
+        if (existing != null) {
+            group.setSelectedItem(existing.getMuscleGroup());
+        }
+        JCheckBox active = new JCheckBox("Active", existing == null || existing.isActive());
 
         JPanel panel = new JPanel(new GridLayout(0, 2, 5, 5));
         panel.add(new JLabel("Name"));
         panel.add(name);
         panel.add(new JLabel("Muscle group"));
-        panel.add(muscleGroup);
+        panel.add(group);
+        panel.add(new JLabel(""));
+        panel.add(active);
 
-        int answer = JOptionPane.showConfirmDialog(this, panel, "Add Exercise",
+        int answer = JOptionPane.showConfirmDialog(this, panel,
+                existing == null ? "Add Exercise" : "Edit Exercise",
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (answer != JOptionPane.OK_OPTION) {
             return null;
         }
-        return new Form(name.getText(), muscleGroup.getText());
+        return new Form(name.getText(), (String) group.getSelectedItem(), active.isSelected());
     }
 }

@@ -16,12 +16,21 @@ public class JdbcExerciseDao implements ExerciseDao {
 
     @Override
     public List<Exercise> findAll() {
-        String sql = "SELECT " + COLUMNS + " FROM exercise ORDER BY muscle_group, name";
+        return search("", "");
+    }
+
+    @Override
+    public List<Exercise> search(String keyword, String muscleGroup) {
+        String sql = "SELECT " + COLUMNS + " FROM exercise "
+                + "WHERE name LIKE ? AND (? = '' OR muscle_group = ?) ORDER BY muscle_group, name";
         try (Connection con = DbConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, "%" + keyword + "%");
+            ps.setString(2, muscleGroup);
+            ps.setString(3, muscleGroup);
             return readAll(ps);
         } catch (SQLException e) {
-            throw new DataAccessException("Could not read the exercises", e);
+            throw new DataAccessException("Could not search the exercises", e);
         }
     }
 
@@ -66,6 +75,46 @@ public class JdbcExerciseDao implements ExerciseDao {
             }
         } catch (SQLException e) {
             throw new DataAccessException("Could not add the exercise", e);
+        }
+    }
+
+    @Override
+    public boolean update(Exercise exercise) {
+        String sql = "UPDATE exercise SET name = ?, muscle_group = ?, active = ? WHERE id = ?";
+        try (Connection con = DbConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, exercise.getName());
+            ps.setString(2, exercise.getMuscleGroup());
+            ps.setBoolean(3, exercise.isActive());
+            ps.setInt(4, exercise.getId());
+            return ps.executeUpdate() > 0;      // 0 rows affected means "not found"
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not update the exercise", e);
+        }
+    }
+
+    @Override
+    public boolean delete(int id) {
+        try (Connection con = DbConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement("DELETE FROM exercise WHERE id = ?")) {
+            ps.setInt(1, id);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not delete the exercise", e);
+        }
+    }
+
+    @Override
+    public boolean isUsedInSets(int id) {
+        String sql = "SELECT 1 FROM workout_set WHERE exercise_id = ? LIMIT 1";
+        try (Connection con = DbConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not check the exercise", e);
         }
     }
 
