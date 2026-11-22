@@ -14,6 +14,7 @@ import java.util.Properties;
 /** Opens connections using the settings in config/config.properties (never hard-coded). */
 public final class DbConnection {
     private static final Path CONFIG = Path.of("config", "config.properties");
+    private static final int LOGIN_TIMEOUT_SECONDS = 5;
     private static Properties settings;
 
     private DbConnection() {
@@ -34,6 +35,7 @@ public final class DbConnection {
 
     public static Connection getConnection() throws SQLException {
         Properties p = load();
+        DriverManager.setLoginTimeout(LOGIN_TIMEOUT_SECONDS);   // fail fast if the database is down
         return DriverManager.getConnection(
                 p.getProperty("db.url"), p.getProperty("db.user"), p.getProperty("db.password"));
     }

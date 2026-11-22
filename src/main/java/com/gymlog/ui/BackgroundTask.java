@@ -66,7 +66,7 @@ public final class BackgroundTask {
             message = error.getMessage();
         } else if (error instanceof DataAccessException) {
             error.printStackTrace();                          // details for the developer
-            message = "Cannot reach the database. Try again.";
+            message = "Cannot reach the database. Check that MySQL is running, then try again.";
         } else {
             error.printStackTrace();
             message = "Unexpected error: " + error;
