@@ -1,6 +1,7 @@
 package com.gymlog.report;
 
 import com.gymlog.model.WorkoutSet;
+import com.gymlog.util.TextFormat;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -51,22 +52,26 @@ public class ProgressReport {
     public String toText() {
         StringBuilder sb = new StringBuilder();
         sb.append("Progress report: ").append(from).append(" to ").append(to).append("\n");
-        sb.append("Completed workouts: ").append(workoutCount)
-          .append("   Sets: ").append(setCount).append("\n\n");
-
-        sb.append("PERSONAL RECORDS (heaviest kg)\n");
-        if (personalRecords.isEmpty()) {
-            sb.append("  none in this range\n");
+        if (setCount == 0) {                                   // empty state: no table of zeros
+            sb.append("\nNo completed workouts in this date range.\n")
+              .append("Try a wider range, or finish a workout first.\n");
+            return sb.toString();
         }
+        sb.append(TextFormat.plural(workoutCount, "completed workout")).append(", ")
+          .append(TextFormat.plural(setCount, "set")).append("\n\n");
+
+        // %-50s: names can be up to 50 characters (BR-01), so the numbers always line up.
+        // %16s: right-aligned, wide enough for the largest total.
+        sb.append("PERSONAL RECORDS (heaviest kg)\n");
         for (Map.Entry<String, BigDecimal> e : personalRecords.entrySet()) {
-            sb.append(String.format("  %-26s %8s%n", e.getKey(), e.getValue().toPlainString()));
+            sb.append(String.format("  %-50s %16s%n", e.getKey(), TextFormat.kg(e.getValue())));
         }
 
         sb.append("\nVOLUME BY MUSCLE GROUP (reps x kg)\n");
         for (Map.Entry<String, BigDecimal> e : volumeByMuscle.entrySet()) {
-            sb.append(String.format("  %-26s %10s%n", e.getKey(), e.getValue().toPlainString()));
+            sb.append(String.format("  %-50s %16s%n", e.getKey(), TextFormat.kg(e.getValue())));
         }
-        sb.append(String.format("%n  %-26s %10s%n", "TOTAL", totalVolume.toPlainString()));
+        sb.append(String.format("%n  %-50s %16s%n", "TOTAL", TextFormat.kg(totalVolume)));
         return sb.toString();
     }
 }
