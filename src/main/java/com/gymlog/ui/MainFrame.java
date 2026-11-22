@@ -21,7 +21,6 @@ import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Dimension;
-import java.awt.Font;
 import java.awt.GridLayout;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -134,7 +133,7 @@ public class MainFrame extends JFrame {
         BackgroundTask.run(this, reportButton, () -> workoutService.report(from, to), report -> {
             JTextArea text = new JTextArea(report.toText(), 18, 72);   // 72 columns fit a 50-character name
             text.setEditable(false);
-            text.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
+            text.setFont(Theme.REPORT);
             JOptionPane.showMessageDialog(this, new JScrollPane(text), "Progress Report",
                     JOptionPane.INFORMATION_MESSAGE);
         }, null);

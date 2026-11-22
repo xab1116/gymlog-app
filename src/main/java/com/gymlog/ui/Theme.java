@@ -1,7 +1,11 @@
 package com.gymlog.ui;
 
+import javax.swing.UIManager;
+import javax.swing.plaf.FontUIResource;
 import java.awt.Color;
 import java.awt.Font;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * All colors and fonts in one place, so they are easy to change.
@@ -39,9 +43,28 @@ public final class Theme {
     public static final Color EMPTY_DAY = GRAY_100;
     public static final Color SHADOW = new Color(0, 0, 0, 10);       // black at about 4% opacity
 
-    public static final Font LOGO = new Font(Font.SANS_SERIF, Font.BOLD, 22);
-    public static final Font NAV = new Font(Font.SANS_SERIF, Font.PLAIN, 15);
-    public static final Font HEADING = new Font(Font.SANS_SERIF, Font.BOLD, 15);
-    public static final Font BODY = new Font(Font.SANS_SERIF, Font.PLAIN, 13);
-    public static final Font BIG_NUMBER = new Font(Font.SANS_SERIF, Font.BOLD, 36);
+    // the one font for the whole app. Change it here only.
+    // If a computer does not have it (for example Windows), Java falls back to its default font.
+    public static final String FONT_NAME = "Helvetica";
+
+    public static final Font LOGO = new Font(FONT_NAME, Font.BOLD, 22);
+    public static final Font NAV = new Font(FONT_NAME, Font.PLAIN, 15);
+    public static final Font HEADING = new Font(FONT_NAME, Font.BOLD, 15);
+    public static final Font BODY = new Font(FONT_NAME, Font.PLAIN, 13);
+    public static final Font BIG_NUMBER = new Font(FONT_NAME, Font.BOLD, 36);
+    // the report stays monospaced: every letter has the same width, so its columns line up
+    public static final Font REPORT = new Font(Font.MONOSPACED, Font.PLAIN, 13);
+
+    /**
+     * Makes the standard Swing parts (buttons, text fields, drop-downs, tables, dialogs) use FONT_NAME too.
+     * Each part keeps its own size and style; only the font name changes. Call it once, before any window is built.
+     */
+    public static void useThemeFont() {
+        List<Object> keys = new ArrayList<>(UIManager.getLookAndFeelDefaults().keySet());
+        for (Object key : keys) {
+            if (UIManager.get(key) instanceof FontUIResource old) {      // only the entries that are fonts
+                UIManager.put(key, new FontUIResource(FONT_NAME, old.getStyle(), old.getSize()));
+            }
+        }
+    }
 }
