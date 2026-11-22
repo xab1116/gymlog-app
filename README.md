@@ -78,3 +78,8 @@ Data path: HistoryPanel.refresh() -> BackgroundTask -> WorkoutService.findAll(st
 | BR-06 | Sets change (add, edit, remove) only while IN_PROGRESS; status moves IN_PROGRESS to COMPLETED only | WorkoutStatus.isEditable()/canTransitionTo(), WorkoutService.addSet()/editSet()/removeSet()/finish() |
 | BR-07 | An exercise with logged sets cannot be deleted (deactivate it instead) | ExerciseService.delete() |
 | BR-08 | At most 40 sets per workout | WorkoutService.addSet() |
+
+## Credits
+- Project structure and business-rule format: [QuickBite template](https://github.com/robitussin/quickbites) (robitussin/quickbites)
+- UI design principles: [emilkowalski/skills](https://github.com/emilkowalski/skills) (MIT)
+- Dashboard concept (stat cards, week chart, workout calendar): [Marko1310/workoutTracker](https://github.com/Marko1310/workoutTracker)
