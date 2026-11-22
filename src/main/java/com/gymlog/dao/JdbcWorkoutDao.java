@@ -3,6 +3,7 @@ package com.gymlog.dao;
 import com.gymlog.exception.DataAccessException;
 import com.gymlog.model.DashboardStats;
 import com.gymlog.model.Exercise;
+import com.gymlog.model.LastSet;
 import com.gymlog.model.Workout;
 import com.gymlog.model.WorkoutSet;
 import com.gymlog.model.WorkoutStatus;
@@ -89,6 +90,20 @@ public class JdbcWorkoutDao implements WorkoutDao {
     }
 
     @Override
+    public List<Workout> findByDate(LocalDate from, LocalDate to) {
+        String sql = SUMMARY_SELECT + "WHERE w.workout_date BETWEEN ? AND ?" + SUMMARY_GROUP
+                + " ORDER BY w.workout_date DESC, w.id DESC";
+        try (Connection con = DbConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setDate(1, Date.valueOf(from));
+            ps.setDate(2, Date.valueOf(to));
+            return readWorkouts(ps);
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not read the workouts", e);
+        }
+    }
+
+    @Override
     public List<WorkoutSet> findSets(int workoutId) {
         String sql = SET_SELECT + "WHERE s.workout_id = ? ORDER BY s.id";
         try (Connection con = DbConnection.getConnection();
@@ -116,6 +131,47 @@ public class JdbcWorkoutDao implements WorkoutDao {
             }
         } catch (SQLException e) {
             throw new DataAccessException("Could not save the set", e);
+        }
+    }
+
+    @Override
+    public boolean updateSet(int workoutId, int setId, int reps, BigDecimal weightKg) {
+        // "AND workout_id = ?" makes sure the set really belongs to this workout
+        String sql = "UPDATE workout_set SET reps = ?, weight_kg = ? WHERE id = ? AND workout_id = ?";
+        try (Connection con = DbConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, reps);
+            ps.setBigDecimal(2, weightKg);
+            ps.setInt(3, setId);
+            ps.setInt(4, workoutId);
+            // MySQL Connector/J counts the rows the WHERE matched, so saving the same values still returns 1.
+            // 0 means no such set in this workout.
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not update the set", e);
+        }
+    }
+
+    @Override
+    public LastSet findLastCompletedSet(int exerciseId) {
+        // newest workout date first; within the same day, the set logged last (highest id) first
+        String sql = "SELECT s.reps, s.weight_kg, w.workout_date "
+                + "FROM workout_set s JOIN workout w ON w.id = s.workout_id "
+                + "WHERE s.exercise_id = ? AND w.status = ? "
+                + "ORDER BY w.workout_date DESC, s.id DESC LIMIT 1";
+        try (Connection con = DbConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, exerciseId);
+            ps.setString(2, WorkoutStatus.COMPLETED.name());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    return null;                            // this exercise was never done in a completed workout
+                }
+                return new LastSet(rs.getInt("reps"), rs.getBigDecimal("weight_kg"),
+                        rs.getDate("workout_date").toLocalDate());
+            }
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not read the last set", e);
         }
     }
 

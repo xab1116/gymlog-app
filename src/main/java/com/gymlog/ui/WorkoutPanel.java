@@ -33,10 +33,12 @@ public class WorkoutPanel extends JPanel {
     private final JButton discardButton = new JButton("Discard Workout");
 
     private final JComboBox<Exercise> exerciseBox = new JComboBox<>();
-    private final JComboBox<Integer> repsBox = new JComboBox<>();
+    private final JComboBox<Integer> repsBox = repsChoices();
     private final JTextField weightField = new JTextField(6);
     private final JButton addSetButton = new JButton("Add Set");
+    private final JLabel lastTimeLabel = new JLabel(" ");
     private final JButton removeSetButton = new JButton("Remove Set");
+    private final JButton editSetButton = new JButton("Edit Set");
 
     private final ReadOnlyTableModel model = new ReadOnlyTableModel(
             new String[]{"#", "Exercise", "Muscle group", "Reps", "Weight (kg)", "Volume"},
@@ -70,18 +72,12 @@ public class WorkoutPanel extends JPanel {
         exerciseBox.addActionListener(e -> {
             Object selected = exerciseBox.getSelectedItem();
             exerciseBox.setToolTipText(selected == null ? null : selected.toString());
+            loadLastTime();                                    // a new exercise was picked
         });
 
-        // Reps drop-down: only 1 to 50 can be picked (BR-02). The numbers come from the service,
-        // so the drop-down and the rule can never disagree. The service still checks the value too.
-        for (int r = WorkoutService.MIN_REPS; r <= WorkoutService.MAX_REPS; r++) {
-            repsBox.addItem(r);
-        }
         repsBox.setSelectedItem(10);                           // a common starting point
-        repsBox.setMaximumRowCount(12);                        // show 12 numbers at a time, then scroll
 
         JPanel setRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        setRow.setBorder(BorderFactory.createTitledBorder("Log a set"));
         setRow.add(new JLabel("Exercise:"));
         setRow.add(exerciseBox);
         setRow.add(new JLabel("Reps:"));
@@ -90,12 +86,22 @@ public class WorkoutPanel extends JPanel {
         setRow.add(weightField);
         setRow.add(addSetButton);
 
-        JPanel top = new JPanel(new GridLayout(2, 1));
-        top.add(statusRow);
-        top.add(setRow);
+        // "Last time" hint on its own line under the fields, so a long text never pushes Add Set away
+        lastTimeLabel.setForeground(Theme.MUTED_TEXT);
+        lastTimeLabel.setBorder(BorderFactory.createEmptyBorder(0, 8, 4, 0));
+
+        JPanel logBox = new JPanel(new BorderLayout());
+        logBox.setBorder(BorderFactory.createTitledBorder("Log a set"));
+        logBox.add(setRow, BorderLayout.CENTER);
+        logBox.add(lastTimeLabel, BorderLayout.SOUTH);
+
+        JPanel top = new JPanel(new BorderLayout());
+        top.add(statusRow, BorderLayout.NORTH);
+        top.add(logBox, BorderLayout.CENTER);
 
         JPanel bottom = new JPanel(new FlowLayout(FlowLayout.LEFT));
         bottom.add(removeSetButton);
+        bottom.add(editSetButton);
         bottom.add(totalLabel);
 
         add(top, BorderLayout.NORTH);
@@ -108,8 +114,22 @@ public class WorkoutPanel extends JPanel {
         addSetButton.addActionListener(e -> addSet());
         weightField.addActionListener(e -> addSet());         // Enter in the weight field also adds the set
         removeSetButton.addActionListener(e -> removeSet());
+        editSetButton.addActionListener(e -> editSet());
 
         showState();
+    }
+
+    /**
+     * A reps drop-down with 1 to 50 (BR-02), used on the screen and in the Edit Set dialog.
+     * The numbers come from the service, so the drop-down and the rule can never disagree.
+     */
+    private static JComboBox<Integer> repsChoices() {
+        JComboBox<Integer> box = new JComboBox<>();
+        for (int r = WorkoutService.MIN_REPS; r <= WorkoutService.MAX_REPS; r++) {
+            box.addItem(r);
+        }
+        box.setMaximumRowCount(12);                            // show 12 numbers at a time, then scroll
+        return box;
     }
 
     /** Reloads the current workout, its sets, and the active exercises from the database. */
@@ -167,6 +187,7 @@ public class WorkoutPanel extends JPanel {
         discardButton.setEnabled(active);
         addSetButton.setEnabled(active);
         removeSetButton.setEnabled(active);
+        editSetButton.setEnabled(active);
         exerciseBox.setEnabled(active);
         repsBox.setEnabled(active);
         weightField.setEnabled(active);
@@ -202,6 +223,60 @@ public class WorkoutPanel extends JPanel {
             workoutService.removeSet(workoutId, setId);
             return null;
         }, done -> refresh(), this::refresh);
+    }
+
+    /** Opens a small dialog with the selected set's reps and weight, then saves the changes. */
+    private void editSet() {
+        int row = table.getSelectedRow();
+        if (row < 0) {
+            JOptionPane.showMessageDialog(this, "Select a set first.");
+            return;
+        }
+        WorkoutSet set = shown.get(row);
+
+        JComboBox<Integer> editReps = repsChoices();
+        editReps.setSelectedItem(set.getReps());               // pre-filled with the current values
+        JTextField editWeight = new JTextField(set.getWeightKg().toPlainString(), 6);
+        JPanel form = new JPanel(new GridLayout(2, 2, 8, 8));
+        form.add(new JLabel("Reps:"));
+        form.add(editReps);
+        form.add(new JLabel("Weight (kg):"));
+        form.add(editWeight);
+
+        int answer = JOptionPane.showConfirmDialog(this, form,
+                "Edit Set #" + (row + 1) + " - " + set.getExercise().getName(),
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        if (answer != JOptionPane.OK_OPTION) {
+            return;
+        }
+        int workoutId = current.getId();
+        int setId = set.getId();
+        String reps = String.valueOf(editReps.getSelectedItem());
+        String weight = editWeight.getText();
+        BackgroundTask.run(this, editSetButton, () -> {
+            workoutService.editSet(workoutId, setId, reps, weight);
+            return null;
+        }, done -> refresh(), this::refresh);                  // reload after success, and after a failed save
+    }
+
+    /** Shows the newest completed set of the picked exercise, loaded in the background. */
+    private void loadLastTime() {
+        Exercise picked = (Exercise) exerciseBox.getSelectedItem();
+        if (picked == null) {
+            lastTimeLabel.setText(" ");                        // a space keeps the line's height
+            return;
+        }
+        int exerciseId = picked.getId();
+        BackgroundTask.run(this, null, () -> workoutService.lastTime(exerciseId), last -> {
+            Exercise now = (Exercise) exerciseBox.getSelectedItem();
+            if (now == null || now.getId() != exerciseId) {    // the user picked another exercise meanwhile
+                return;
+            }
+            lastTimeLabel.setText(last == null
+                    ? "No history for this exercise yet."
+                    : "Last time: " + TextFormat.kg(last.weightKg()) + " kg x " + last.reps()
+                            + " (" + last.date() + ")");
+        }, null);
     }
 
     private void finishWorkout() {

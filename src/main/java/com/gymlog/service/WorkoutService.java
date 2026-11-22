@@ -7,6 +7,7 @@ import com.gymlog.exception.NotFoundException;
 import com.gymlog.exception.ValidationException;
 import com.gymlog.model.DashboardStats;
 import com.gymlog.model.Exercise;
+import com.gymlog.model.LastSet;
 import com.gymlog.model.Workout;
 import com.gymlog.model.WorkoutSet;
 import com.gymlog.model.WorkoutStatus;
@@ -74,6 +75,22 @@ public class WorkoutService {
         workoutDao.insertSet(workoutId, current.getId(), reps, weight);
     }
 
+    /** Changes the reps and weight of one set. The same rules as adding a set apply. */
+    public void editSet(int workoutId, int setId, String repsText, String weightText)
+            throws ValidationException, DomainException, NotFoundException {
+        int reps = parseReps(repsText);                        // BR-02
+        BigDecimal weight = parseWeight(weightText);           // BR-03
+        requireEditable(find(workoutId));                      // BR-06
+        if (!workoutDao.updateSet(workoutId, setId, reps, weight)) {
+            throw new NotFoundException("Set not found. It may have been removed.");
+        }
+    }
+
+    /** The newest set of this exercise from a completed workout, or null if it was never done. */
+    public LastSet lastTime(int exerciseId) {
+        return workoutDao.findLastCompletedSet(exerciseId);
+    }
+
     public void removeSet(int workoutId, int setId) throws DomainException, NotFoundException {
         requireEditable(find(workoutId));                      // BR-06
         if (!workoutDao.deleteSet(workoutId, setId)) {
@@ -107,13 +124,31 @@ public class WorkoutService {
         return workoutDao.findAll();
     }
 
-    /** statusFilter null means all workouts. */
-    public List<Workout> findAll(WorkoutStatus statusFilter) {
-        List<Workout> all = workoutDao.findAll();
-        if (statusFilter == null) {
-            return all;
+    /**
+     * History list. statusFilter null means all statuses.
+     * Dates are typed as yyyy-MM-dd: both empty means no date filter, otherwise both are needed.
+     */
+    public List<Workout> findAll(WorkoutStatus statusFilter, String fromText, String toText)
+            throws ValidationException {
+        boolean noFrom = clean(fromText).isEmpty();
+        boolean noTo = clean(toText).isEmpty();
+        List<Workout> workouts;
+        if (noFrom && noTo) {
+            workouts = workoutDao.findAll();                   // no date filter
+        } else if (noFrom || noTo) {
+            throw new ValidationException("Enter both a From and a To date, or leave both empty.");
+        } else {
+            LocalDate from = parseDate(fromText, "From");
+            LocalDate to = parseDate(toText, "To");
+            if (from.isAfter(to)) {
+                throw new ValidationException("The From date must be on or before the To date.");
+            }
+            workouts = workoutDao.findByDate(from, to);        // the date filter runs in SQL
         }
-        return all.stream().filter(w -> w.getStatus() == statusFilter).toList();
+        if (statusFilter == null) {
+            return workouts;
+        }
+        return workouts.stream().filter(w -> w.getStatus() == statusFilter).toList();   // status filter in Java
     }
 
     public List<WorkoutSet> findSets(int workoutId) {

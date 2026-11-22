@@ -1,6 +1,7 @@
 package com.gymlog.dao;
 
 import com.gymlog.model.DashboardStats;
+import com.gymlog.model.LastSet;
 import com.gymlog.model.Workout;
 import com.gymlog.model.WorkoutSet;
 import com.gymlog.model.WorkoutStatus;
@@ -24,11 +25,20 @@ public interface WorkoutDao {
     /** All workouts, newest first, with set count and volume. */
     List<Workout> findAll();
 
+    /** Workouts dated from..to (both included), newest first, with set count and volume. */
+    List<Workout> findByDate(LocalDate from, LocalDate to);
+
     /** The sets of one workout, in the order they were logged. */
     List<WorkoutSet> findSets(int workoutId);
 
     /** @return the new set id */
     int insertSet(int workoutId, int exerciseId, int reps, BigDecimal weightKg);
+
+    /** Changes the reps and weight of one set. @return false if no set with that id belongs to that workout */
+    boolean updateSet(int workoutId, int setId, int reps, BigDecimal weightKg);
+
+    /** The newest set of one exercise from a COMPLETED workout, or null if there is none. */
+    LastSet findLastCompletedSet(int exerciseId);
 
     /** @return false if no set with that id belongs to that workout */
     boolean deleteSet(int workoutId, int setId);

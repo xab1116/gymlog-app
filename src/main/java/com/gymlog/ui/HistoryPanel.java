@@ -12,6 +12,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
+import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
@@ -26,6 +27,8 @@ public class HistoryPanel extends JPanel {
 
     private final WorkoutService service;
     private final JComboBox<String> filterBox = new JComboBox<>(FILTERS);
+    private final JTextField fromField = new JTextField(10);  // yyyy-MM-dd, empty = no date filter
+    private final JTextField toField = new JTextField(10);
     private final ReadOnlyTableModel workoutModel = new ReadOnlyTableModel(
             new String[]{"No.", "Date", "Status", "Sets", "Volume (kg)"},
             new Class<?>[]{Integer.class, LocalDate.class, String.class, Integer.class, BigDecimal.class});
@@ -46,9 +49,17 @@ public class HistoryPanel extends JPanel {
 
         JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT));
         JButton refreshButton = new JButton("Refresh");
+        JButton clearButton = new JButton("Clear");
+        fromField.setToolTipText("yyyy-MM-dd, for example 2026-11-01");
+        toField.setToolTipText("yyyy-MM-dd, for example 2026-11-30");
         top.add(new JLabel("Show:"));
         top.add(filterBox);
+        top.add(new JLabel("From:"));
+        top.add(fromField);
+        top.add(new JLabel("To:"));
+        top.add(toField);
         top.add(refreshButton);
+        top.add(clearButton);
 
         JScrollPane workoutScroll = new JScrollPane(workoutTable);
         workoutScroll.setBorder(BorderFactory.createTitledBorder("Workouts"));
@@ -62,6 +73,13 @@ public class HistoryPanel extends JPanel {
 
         filterBox.addActionListener(e -> refresh());
         refreshButton.addActionListener(e -> refresh());
+        fromField.addActionListener(e -> refresh());           // Enter in a date field applies the filter
+        toField.addActionListener(e -> refresh());
+        clearButton.addActionListener(e -> {
+            fromField.setText("");
+            toField.setText("");
+            refresh();
+        });
         workoutTable.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
                 loadSets();
@@ -69,20 +87,27 @@ public class HistoryPanel extends JPanel {
         });
     }
 
-    /** Reloads the workout list using the selected status filter. */
+    /** Reloads the workout list using the status filter and the From/To dates. */
     public void refresh() {
         WorkoutStatus filter = switch (filterBox.getSelectedIndex()) {
             case 1 -> WorkoutStatus.IN_PROGRESS;
             case 2 -> WorkoutStatus.COMPLETED;
             default -> null;
         };
-        BackgroundTask.run(this, null, () -> service.findAll(filter), workouts -> {
+        String from = fromField.getText();                     // read on the Swing thread, checked in the service
+        String to = toField.getText();
+        boolean datesUsed = !from.isBlank() || !to.isBlank();
+        BackgroundTask.run(this, null, () -> service.findAll(filter, from, to), workouts -> {
             shown = workouts;
-            workoutTable.setEmptyMessage(switch (filterBox.getSelectedIndex()) {   // empty states
-                case 1 -> "No workout is in progress.";
-                case 2 -> "No completed workouts yet.";
-                default -> "No workouts yet. Start one on the Workout screen.";
-            });
+            if (datesUsed) {                                   // empty states
+                workoutTable.setEmptyMessage("No workouts match these dates.");
+            } else {
+                workoutTable.setEmptyMessage(switch (filterBox.getSelectedIndex()) {
+                    case 1 -> "No workout is in progress.";
+                    case 2 -> "No completed workouts yet.";
+                    default -> "No workouts yet. Start one on the Workout screen.";
+                });
+            }
             setTable.setEmptyMessage("Select a workout above to see its sets.");
             setModel.setRowCount(0);
             workoutModel.setRowCount(0);
