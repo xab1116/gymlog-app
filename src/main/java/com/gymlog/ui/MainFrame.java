@@ -32,6 +32,7 @@ import java.util.List;
  */
 public class MainFrame extends JFrame {
     private static final String[] SCREENS = {"Dashboard", "Workout", "Exercises", "History"};
+    public static final String VERSION = "v0.9";                // shown under the logo and in the title; update with each git tag
 
     private final WorkoutService workoutService;
     private final DashboardPanel dashboardPanel;
@@ -45,7 +46,7 @@ public class MainFrame extends JFrame {
     private final NavButton reportButton = new NavButton("Progress Report");
 
     public MainFrame() {
-        super("GymLog - Sets, Reps, and Weight Logger");
+        super("GymLog " + VERSION + " - Sets, Reps, and Weight Logger");
 
         ExerciseDao exerciseDao = new JdbcExerciseDao();
         WorkoutDao workoutDao = new JdbcWorkoutDao();
@@ -83,9 +84,16 @@ public class MainFrame extends JFrame {
         JLabel logo = new JLabel("GymLog");
         logo.setFont(Theme.LOGO);
         logo.setForeground(Color.WHITE);
-        logo.setBorder(new EmptyBorder(28, 28, 28, 16));
+        logo.setBorder(new EmptyBorder(28, 28, 2, 16));
         logo.setAlignmentX(LEFT_ALIGNMENT);
         sidebar.add(logo);
+
+        JLabel version = new JLabel(VERSION);                  // small and dim, right under the logo
+        version.setFont(Theme.BODY);
+        version.setForeground(Theme.SIDEBAR_TEXT);
+        version.setBorder(new EmptyBorder(0, 28, 24, 16));
+        version.setAlignmentX(LEFT_ALIGNMENT);
+        sidebar.add(version);
 
         for (String name : SCREENS) {
             NavButton button = new NavButton(name);
