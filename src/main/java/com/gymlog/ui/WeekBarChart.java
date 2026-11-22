@@ -40,8 +40,15 @@ public class WeekBarChart extends JPanel {
         int chartHeight = bottom - top;
 
         int max = 1;                                       // at least 1, so we never divide by 0
+        int total = 0;
         for (int c : counts) {
             max = Math.max(max, c);
+            total += c;
+        }
+        if (total == 0) {                                  // empty state: say so instead of an empty chart
+            String message = "No completed workouts this week yet.";
+            g2.setColor(Theme.MUTED_TEXT);
+            g2.drawString(message, left + (right - left - fm.stringWidth(message)) / 2, top + chartHeight / 2);
         }
 
         // axes and the 0 / max labels

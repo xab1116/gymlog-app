@@ -26,7 +26,9 @@ public class StatCard extends RoundedPanel {
         add(valueLabel);
     }
 
-    public void setValue(String value) {
+    /** @param exactValue shown as a tooltip, for when value is shortened (e.g. "29.0M") */
+    public void setValue(String value, String exactValue) {
         valueLabel.setText(value);
+        setToolTipText(exactValue);
     }
 }

@@ -2,7 +2,9 @@ package com.gymlog.ui;
 
 import com.gymlog.model.DashboardStats;
 import com.gymlog.service.WorkoutService;
+import com.gymlog.util.TextFormat;
 
+import javax.swing.Box;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -25,6 +27,7 @@ public class DashboardPanel extends JPanel {
     private final WeekBarChart weekChart = new WeekBarChart();
     private final YearCalendar calendar = new YearCalendar();
     private final JComboBox<Integer> yearBox = new JComboBox<>();
+    private final JLabel yearSummary = new JLabel();
 
     /** Everything the dashboard shows, loaded together in the background. */
     private record Data(DashboardStats stats, int[] week, int year, Map<LocalDate, Integer> yearCounts) {
@@ -65,9 +68,17 @@ public class DashboardPanel extends JPanel {
         yearRow.add(new JLabel("Select a year:"));
         yearRow.add(yearBox);
 
+        yearSummary.setFont(Theme.BODY);
+        yearSummary.setForeground(Theme.MUTED_TEXT);
+        JPanel titleRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        titleRow.setOpaque(false);
+        titleRow.add(heading("Workout calendar", Theme.ORANGE));
+        titleRow.add(Box.createHorizontalStrut(16));
+        titleRow.add(yearSummary);
+
         JPanel calendarHeader = new JPanel(new BorderLayout());
         calendarHeader.setOpaque(false);
-        calendarHeader.add(heading("Workout calendar", Theme.ORANGE), BorderLayout.WEST);
+        calendarHeader.add(titleRow, BorderLayout.WEST);
         calendarHeader.add(yearRow, BorderLayout.EAST);
 
         RoundedPanel calendarBox = new RoundedPanel(Theme.CARD);
@@ -94,17 +105,31 @@ public class DashboardPanel extends JPanel {
     private void loadYear() {
         int year = (Integer) yearBox.getSelectedItem();
         BackgroundTask.run(this, null, () -> service.completedPerDayInYear(year),
-                counts -> calendar.setData(year, counts), null);
+                counts -> showCalendar(year, counts), null);
     }
 
     private void show(Data data) {
         DashboardStats stats = data.stats();
-        workoutsCard.setValue(String.format("%,d", stats.getWorkouts()));      // 1580 -> "1,580"
-        setsCard.setValue(String.format("%,d", stats.getSets()));
-        repsCard.setValue(String.format("%,d", stats.getReps()));
-        kgCard.setValue(String.format("%,.0f", stats.getKgLifted()));         // rounded to whole kg
+        // shortNumber keeps big totals inside the card ("29.0M"); the tooltip shows the exact value
+        workoutsCard.setValue(TextFormat.shortNumber(stats.getWorkouts()),
+                TextFormat.plural(stats.getWorkouts(), "completed workout"));
+        setsCard.setValue(TextFormat.shortNumber(stats.getSets()), TextFormat.plural(stats.getSets(), "set"));
+        repsCard.setValue(TextFormat.shortNumber(stats.getReps()), TextFormat.plural(stats.getReps(), "rep"));
+        kgCard.setValue(TextFormat.shortNumber(stats.getKgLifted().longValue()),   // whole kg
+                TextFormat.kg(stats.getKgLifted()) + " kg");
         weekChart.setCounts(data.week());
-        calendar.setData(data.year(), data.yearCounts());
+        showCalendar(data.year(), data.yearCounts());
+    }
+
+    private void showCalendar(int year, Map<LocalDate, Integer> counts) {
+        calendar.setData(year, counts);
+        int total = 0;
+        for (int count : counts.values()) {
+            total += count;
+        }
+        yearSummary.setText(total == 0                       // empty state for the calendar
+                ? "No completed workouts in " + year
+                : TextFormat.plural(total, "completed workout") + " in " + year);
     }
 
     private static JLabel heading(String text, Color color) {
