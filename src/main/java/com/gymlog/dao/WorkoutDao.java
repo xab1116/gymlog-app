@@ -1,5 +1,6 @@
 package com.gymlog.dao;
 
+import com.gymlog.model.DashboardStats;
 import com.gymlog.model.Workout;
 import com.gymlog.model.WorkoutSet;
 import com.gymlog.model.WorkoutStatus;
@@ -42,4 +43,7 @@ public interface WorkoutDao {
 
     /** Sets of COMPLETED workouts dated from..to (both included). */
     List<WorkoutSet> findCompletedSets(LocalDate from, LocalDate to);
+
+    /** Dashboard cards: workouts, sets, reps, and kg lifted, counting COMPLETED workouts only. */
+    DashboardStats findCompletedTotals();
 }

@@ -5,6 +5,7 @@ import com.gymlog.dao.WorkoutDao;
 import com.gymlog.exception.DomainException;
 import com.gymlog.exception.NotFoundException;
 import com.gymlog.exception.ValidationException;
+import com.gymlog.model.DashboardStats;
 import com.gymlog.model.Exercise;
 import com.gymlog.model.Workout;
 import com.gymlog.model.WorkoutSet;
@@ -124,6 +125,11 @@ public class WorkoutService {
             throw new ValidationException("The From date must be on or before the To date.");
         }
         return new ProgressReport(from, to, workoutDao.findCompletedSets(from, to));
+    }
+
+    /** Totals for the four dashboard cards (completed workouts only). */
+    public DashboardStats dashboardStats() {
+        return workoutDao.findCompletedTotals();
     }
 
     /** BR-02: reps must be a whole number from 1 to 50. */

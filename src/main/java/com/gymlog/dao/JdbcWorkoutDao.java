@@ -1,6 +1,7 @@
 package com.gymlog.dao;
 
 import com.gymlog.exception.DataAccessException;
+import com.gymlog.model.DashboardStats;
 import com.gymlog.model.Exercise;
 import com.gymlog.model.Workout;
 import com.gymlog.model.WorkoutSet;
@@ -176,6 +177,26 @@ public class JdbcWorkoutDao implements WorkoutDao {
             return readSets(ps);
         } catch (SQLException e) {
             throw new DataAccessException("Could not read the report data", e);
+        }
+    }
+
+    @Override
+    public DashboardStats findCompletedTotals() {
+        // LEFT JOIN keeps workouts even if they have no sets. With no GROUP BY, this always returns one row.
+        String sql = "SELECT COUNT(DISTINCT w.id) AS workouts, COUNT(s.id) AS sets, "
+                + "COALESCE(SUM(s.reps), 0) AS reps, COALESCE(SUM(s.reps * s.weight_kg), 0) AS kg "
+                + "FROM workout w LEFT JOIN workout_set s ON s.workout_id = w.id "
+                + "WHERE w.status = ?";
+        try (Connection con = DbConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, WorkoutStatus.COMPLETED.name());
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return new DashboardStats(rs.getInt("workouts"), rs.getInt("sets"),
+                        rs.getInt("reps"), rs.getBigDecimal("kg"));
+            }
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not read the dashboard totals", e);
         }
     }
 
