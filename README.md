@@ -29,7 +29,8 @@ A Java Swing + JDBC + MySQL application for logging gym workouts set by set.
 src/main/java/com/gymlog/
   Main.java
   ui/         MainFrame, DashboardPanel, WorkoutPanel, ExercisePanel, HistoryPanel, BackgroundTask,
-              ReadOnlyTableModel, Theme, NavButton, RoundedPanel, StatCard, WeekBarChart, YearCalendar
+              ReadOnlyTableModel, DataTable, Theme, NavButton, RoundedPanel, StatCard, WeekBarChart, YearCalendar
+  util/       TextFormat (plurals, kg numbers, relative dates; no database work)
   service/    ExerciseService, WorkoutService
   model/      Exercise, Workout, WorkoutSet, WorkoutStatus, DashboardStats
   dao/        ExerciseDao, JdbcExerciseDao, WorkoutDao, JdbcWorkoutDao, DbConnection
