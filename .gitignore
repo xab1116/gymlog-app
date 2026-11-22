@@ -1,0 +1,5 @@
+target/
+config/config.properties
+.DS_Store
+nbproject/private/
+nbactions.xml
