@@ -120,10 +120,6 @@ public class WorkoutService {
         }
     }
 
-    public List<Workout> findAll() {
-        return workoutDao.findAll();
-    }
-
     /**
      * History list. statusFilter null means all statuses.
      * Dates are typed as yyyy-MM-dd: both empty means no date filter, otherwise both are needed.

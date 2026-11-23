@@ -70,7 +70,7 @@ Data path: HistoryPanel.refresh() -> BackgroundTask -> WorkoutService.findAll(st
 ## Business rules
 | ID | Rule | Where |
 | --- | --- | --- |
-| BR-01 | Exercise name unique and not blank (max 50 characters) | ExerciseService.add()/update(), UNIQUE constraint |
+| BR-01 | Exercise name unique and not blank (max 50 characters); muscle group from the fixed list | ExerciseService.add()/update(), UNIQUE constraint, chk_muscle_group CHECK |
 | BR-02 | Reps per set 1 to 50 | WorkoutPanel reps drop-downs (only offer 1 to 50), WorkoutService.parseReps() in addSet()/editSet(), CHECK constraint |
 | BR-03 | Weight 0 to 500 kg, 0 = bodyweight | WorkoutService.parseWeight() in addSet()/editSet(), CHECK constraint |
 | BR-04 | Only active exercises can be logged | WorkoutService.addSet() |

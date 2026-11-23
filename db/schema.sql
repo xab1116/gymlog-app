@@ -9,7 +9,9 @@ CREATE TABLE exercise (
     id           INT AUTO_INCREMENT PRIMARY KEY,
     name         VARCHAR(50)  NOT NULL UNIQUE,
     muscle_group VARCHAR(20)  NOT NULL,
-    active       BOOLEAN      NOT NULL DEFAULT TRUE
+    active       BOOLEAN      NOT NULL DEFAULT TRUE,
+    -- same list as ExerciseService.MUSCLE_GROUPS (BR-01)
+    CONSTRAINT chk_muscle_group CHECK (muscle_group IN ('Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core'))
 ) ENGINE=InnoDB;
 
 CREATE TABLE workout (
