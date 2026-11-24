@@ -23,7 +23,7 @@ public class DashboardPanel extends JPanel {
     private final StatCard workoutsCard = new StatCard("Completed workouts");
     private final StatCard setsCard = new StatCard("Total sets");
     private final StatCard repsCard = new StatCard("Total reps");
-    private final StatCard kgCard = new StatCard("Total kg lifted");
+    private final StatCard kgCard = new StatCard("Total volume (kg)");
     private final WeekBarChart weekChart = new WeekBarChart();
     private final YearCalendar calendar = new YearCalendar();
     private final JComboBox<Integer> yearBox = new JComboBox<>();

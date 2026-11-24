@@ -50,7 +50,7 @@ db/           schema.sql, seed_data.sql
 
 ## Screens
 A dark sidebar (MainFrame + CardLayout) switches between Dashboard, Workout, Exercises, and History.
-The Dashboard shows totals for completed workouts (workouts, sets, reps, kg lifted = reps x weight),
+The Dashboard shows totals for completed workouts (workouts, sets, reps, volume = reps x weight in kg),
 a bar chart of completed workouts per day this week, and a yearly workout calendar.
 The cards, chart, and calendar are drawn with paintComponent / Graphics2D (no chart library).
 Data path: DashboardPanel.refresh() -> BackgroundTask -> WorkoutService.dashboardStats() / completedPerDayThisWeek() /
