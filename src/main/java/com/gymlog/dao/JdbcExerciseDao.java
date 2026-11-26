@@ -31,7 +31,9 @@ public class JdbcExerciseDao implements ExerciseDao {
                 + "ORDER BY g.id, m.id, e.name";
         try (Connection con = DbConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setString(1, "%" + keyword + "%");
+            // % and _ are wildcards in LIKE; escape them so "%" searches for a real percent sign
+            String literal = keyword.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+            ps.setString(1, "%" + literal + "%");
             ps.setString(2, muscleGroup);
             ps.setString(3, muscleGroup);
             ps.setString(4, muscle);
