@@ -8,7 +8,6 @@ import javax.swing.Box;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.border.EmptyBorder;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.FlowLayout;
@@ -35,9 +34,7 @@ public class DashboardPanel extends JPanel {
 
     public DashboardPanel(WorkoutService service) {
         this.service = service;
-        setLayout(new BorderLayout(20, 20));
-        setBackground(Theme.BACKGROUND);
-        setBorder(new EmptyBorder(24, 24, 24, 24));
+        Ui.page(this);
 
         // top left: the 4 cards in a 2 x 2 grid
         JPanel cards = new JPanel(new GridLayout(2, 2, 16, 16));
@@ -86,8 +83,13 @@ public class DashboardPanel extends JPanel {
         calendarBox.add(calendarHeader, BorderLayout.NORTH);
         calendarBox.add(calendar, BorderLayout.CENTER);
 
-        add(top, BorderLayout.CENTER);
-        add(calendarBox, BorderLayout.SOUTH);
+        JPanel body = new JPanel(new BorderLayout(20, 20));
+        body.setOpaque(false);
+        body.add(top, BorderLayout.CENTER);
+        body.add(calendarBox, BorderLayout.SOUTH);
+
+        add(Ui.header("Dashboard", new JLabel("Your completed workouts at a glance")), BorderLayout.NORTH);
+        add(body, BorderLayout.CENTER);
 
         yearBox.addActionListener(e -> loadYear());
     }

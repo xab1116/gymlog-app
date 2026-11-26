@@ -2,10 +2,13 @@ package com.gymlog.ui;
 
 import com.gymlog.util.TextFormat;
 
+import javax.swing.JLabel;
 import javax.swing.JTable;
 import javax.swing.SwingConstants;
 import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.table.TableCellRenderer;
 import javax.swing.table.TableModel;
+import java.awt.Component;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -30,6 +33,42 @@ public class DataTable extends JTable {
         setFillsViewportHeight(true);                        // the table fills the scroll pane, so the message has room
         setDefaultRenderer(BigDecimal.class, new KgRenderer());
         setDefaultRenderer(LocalDate.class, new DateRenderer());
+        alignHeadersWithData();
+        for (int i = 0; i < getColumnCount(); i++) {
+            String name = getColumnName(i);
+            if (isIndexColumn(name)) {                         // short running numbers: narrow and centered
+                DefaultTableCellRenderer centered = new DefaultTableCellRenderer();
+                centered.setHorizontalAlignment(SwingConstants.CENTER);
+                getColumnModel().getColumn(i).setCellRenderer(centered);
+                getColumnModel().getColumn(i).setPreferredWidth(56);
+                getColumnModel().getColumn(i).setMaxWidth(70);
+            }
+        }
+    }
+
+    /**
+     * Number columns are right-aligned, so their headers are right-aligned too; text columns stay left.
+     * Without this, the header text sat on the left and the numbers on the right, so a number looked like
+     * it belonged to the next column.
+     */
+    private void alignHeadersWithData() {
+        TableCellRenderer base = getTableHeader().getDefaultRenderer();
+        getTableHeader().setDefaultRenderer((table, value, selected, focused, row, column) -> {
+            Component c = base.getTableCellRendererComponent(table, value, selected, focused, row, column);
+            if (c instanceof JLabel label) {
+                boolean number = Number.class.isAssignableFrom(table.getColumnClass(column));
+                if (isIndexColumn(table.getColumnName(column))) {
+                    label.setHorizontalAlignment(SwingConstants.CENTER);
+                } else {
+                    label.setHorizontalAlignment(number ? SwingConstants.RIGHT : SwingConstants.LEFT);
+                }
+            }
+            return c;
+        });
+    }
+
+    private static boolean isIndexColumn(String name) {
+        return name.equals("#") || name.equals("No.");
     }
 
     /** The text shown in the middle of the table while it has no rows. */

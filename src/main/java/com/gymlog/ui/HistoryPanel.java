@@ -4,18 +4,16 @@ import com.gymlog.model.Workout;
 import com.gymlog.model.WorkoutSet;
 import com.gymlog.model.WorkoutStatus;
 import com.gymlog.service.WorkoutService;
+import com.gymlog.util.TextFormat;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.JSplitPane;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import java.awt.BorderLayout;
-import java.awt.FlowLayout;
+import java.awt.GridLayout;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -38,38 +36,36 @@ public class HistoryPanel extends JPanel {
             new Class<?>[]{Integer.class, String.class, String.class, Integer.class,
                     BigDecimal.class, BigDecimal.class});
     private final DataTable setTable = new DataTable(setModel);
+    private final JLabel countLabel = new JLabel(" ");
     private List<Workout> shown = new ArrayList<>();
 
     public HistoryPanel(WorkoutService service) {
         this.service = service;
-        setLayout(new BorderLayout(5, 5));
+        Ui.page(this);
 
         workoutTable.setAutoCreateRowSorter(true);
         workoutTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 
-        JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        JButton refreshButton = new JButton("Refresh");
-        JButton clearButton = new JButton("Clear");
+        JButton refreshButton = Ui.primary("Apply");
+        JButton clearButton = Ui.secondary("Clear");
+        fromField.putClientProperty("JTextField.placeholderText", "yyyy-MM-dd");
+        toField.putClientProperty("JTextField.placeholderText", "yyyy-MM-dd");
         fromField.setToolTipText("yyyy-MM-dd, for example 2026-11-01");
         toField.setToolTipText("yyyy-MM-dd, for example 2026-11-30");
-        top.add(new JLabel("Show:"));
-        top.add(filterBox);
-        top.add(new JLabel("From:"));
-        top.add(fromField);
-        top.add(new JLabel("To:"));
-        top.add(toField);
-        top.add(refreshButton);
-        top.add(clearButton);
 
-        JScrollPane workoutScroll = new JScrollPane(workoutTable);
-        workoutScroll.setBorder(BorderFactory.createTitledBorder("Workouts"));
-        JScrollPane setScroll = new JScrollPane(setTable);
-        setScroll.setBorder(BorderFactory.createTitledBorder("Sets of the selected workout"));
-        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, workoutScroll, setScroll);
-        split.setResizeWeight(0.5);
+        JPanel tables = new JPanel(new GridLayout(2, 1, 0, 20));
+        tables.setOpaque(false);
+        tables.add(Ui.card("Workouts", null, Ui.scroll(workoutTable)));
+        tables.add(Ui.card("Sets of the selected workout", null, Ui.scroll(setTable)));
 
-        add(top, BorderLayout.NORTH);
-        add(split, BorderLayout.CENTER);
+        JPanel body = new JPanel(new BorderLayout(0, 20));
+        body.setOpaque(false);
+        body.add(Ui.card(null, null, Ui.row(Ui.muted("Show"), filterBox, Ui.muted("From"), fromField,
+                Ui.muted("To"), toField, refreshButton, clearButton)), BorderLayout.NORTH);
+        body.add(tables, BorderLayout.CENTER);
+
+        add(Ui.header("History", countLabel), BorderLayout.NORTH);
+        add(body, BorderLayout.CENTER);
 
         filterBox.addActionListener(e -> refresh());
         refreshButton.addActionListener(e -> refresh());
@@ -99,6 +95,8 @@ public class HistoryPanel extends JPanel {
         boolean datesUsed = !from.isBlank() || !to.isBlank();
         BackgroundTask.run(this, null, () -> service.findAll(filter, from, to), workouts -> {
             shown = workouts;
+            countLabel.setText(TextFormat.plural(workouts.size(), "workout")
+                    + (datesUsed ? " between these dates" : ""));
             if (datesUsed) {                                   // empty states
                 workoutTable.setEmptyMessage("No workouts match these dates.");
             } else {

@@ -2,6 +2,7 @@ package com.gymlog.ui;
 
 import com.gymlog.model.Exercise;
 import com.gymlog.service.ExerciseService;
+import com.gymlog.util.TextFormat;
 
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
@@ -9,10 +10,8 @@ import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import java.awt.BorderLayout;
-import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.util.ArrayList;
 import java.util.List;
@@ -28,6 +27,7 @@ public class ExercisePanel extends JPanel {
             new String[]{"Name", "Muscle group", "Active"},
             new Class<?>[]{String.class, String.class, String.class});
     private final DataTable table = new DataTable(model);
+    private final JLabel countLabel = new JLabel(" ");
     private List<Exercise> shown = new ArrayList<>();
 
     private record Form(String name, String muscleGroup, boolean active) {
@@ -35,33 +35,28 @@ public class ExercisePanel extends JPanel {
 
     public ExercisePanel(ExerciseService service) {
         this.service = service;
-        setLayout(new BorderLayout(5, 5));
+        Ui.page(this);
 
         groupBox.addItem(ALL);
         ExerciseService.MUSCLE_GROUPS.forEach(groupBox::addItem);
         table.setAutoCreateRowSorter(true);                    // click a header to sort
+        searchField.putClientProperty("JTextField.placeholderText", "Search by name");
 
-        JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        JButton searchButton = new JButton("Search");
-        JButton clearButton = new JButton("Clear");
-        top.add(new JLabel("Name:"));
-        top.add(searchField);
-        top.add(new JLabel("Muscle group:"));
-        top.add(groupBox);
-        top.add(searchButton);
-        top.add(clearButton);
+        JButton searchButton = Ui.secondary("Search");
+        JButton clearButton = Ui.secondary("Clear");
+        JButton addButton = Ui.primary("Add Exercise");
+        JButton editButton = Ui.secondary("Edit");
+        JButton deleteButton = Ui.danger("Delete");
 
-        JPanel bottom = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        JButton addButton = new JButton("Add Exercise");
-        JButton editButton = new JButton("Edit");
-        JButton deleteButton = new JButton("Delete");
-        bottom.add(addButton);
-        bottom.add(editButton);
-        bottom.add(deleteButton);
+        JPanel content = new JPanel(new BorderLayout(0, 12));
+        content.setOpaque(false);
+        content.add(Ui.row(searchField, Ui.muted("Muscle group"), groupBox, searchButton, clearButton),
+                BorderLayout.NORTH);
+        content.add(Ui.scroll(table), BorderLayout.CENTER);
+        content.add(Ui.row(editButton, deleteButton), BorderLayout.SOUTH);
 
-        add(top, BorderLayout.NORTH);
-        add(new JScrollPane(table), BorderLayout.CENTER);
-        add(bottom, BorderLayout.SOUTH);
+        add(Ui.header("Exercises", countLabel, addButton), BorderLayout.NORTH);
+        add(Ui.card("Exercise library", null, content), BorderLayout.CENTER);
 
         searchButton.addActionListener(e -> refresh());
         searchField.addActionListener(e -> refresh());        // Enter in the search box also searches
@@ -90,6 +85,7 @@ public class ExercisePanel extends JPanel {
 
     private void show(List<Exercise> exercises) {
         shown = exercises;
+        countLabel.setText(TextFormat.plural(exercises.size(), "exercise") + " shown");
         model.setRowCount(0);
         for (Exercise exercise : shown) {
             model.addRow(new Object[]{exercise.getName(), exercise.getMuscleGroup(),

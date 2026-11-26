@@ -55,7 +55,7 @@ public interface WorkoutDao {
     /** Sets of COMPLETED workouts dated from..to (both included). */
     List<WorkoutSet> findCompletedSets(LocalDate from, LocalDate to);
 
-    /** Dashboard cards: workouts, sets, reps, and kg lifted, counting COMPLETED workouts only. */
+    /** Dashboard cards: workouts, sets, reps, and total volume (reps x kg), counting COMPLETED workouts only. */
     DashboardStats findCompletedTotals();
 
     /**

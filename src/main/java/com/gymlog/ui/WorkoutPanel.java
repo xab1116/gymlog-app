@@ -7,16 +7,13 @@ import com.gymlog.service.ExerciseService;
 import com.gymlog.service.WorkoutService;
 import com.gymlog.util.TextFormat;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import java.awt.BorderLayout;
-import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -28,17 +25,17 @@ public class WorkoutPanel extends JPanel {
     private final ExerciseService exerciseService;
 
     private final JLabel statusLabel = new JLabel();
-    private final JButton startButton = new JButton("Start Workout");
-    private final JButton finishButton = new JButton("Finish Workout");
-    private final JButton discardButton = new JButton("Discard Workout");
+    private final JButton startButton = Ui.primary("Start Workout");
+    private final JButton finishButton = Ui.primary("Finish Workout");
+    private final JButton discardButton = Ui.danger("Discard Workout");
 
     private final JComboBox<Exercise> exerciseBox = new JComboBox<>();
     private final JComboBox<Integer> repsBox = repsChoices();
     private final JTextField weightField = new JTextField(6);
-    private final JButton addSetButton = new JButton("Add Set");
+    private final JButton addSetButton = Ui.primary("Add Set");
     private final JLabel lastTimeLabel = new JLabel(" ");
-    private final JButton removeSetButton = new JButton("Remove Set");
-    private final JButton editSetButton = new JButton("Edit Set");
+    private final JButton removeSetButton = Ui.danger("Remove Set");
+    private final JButton editSetButton = Ui.secondary("Edit Set");
 
     private final ReadOnlyTableModel model = new ReadOnlyTableModel(
             new String[]{"#", "Exercise", "Muscle group", "Reps", "Weight (kg)", "Volume"},
@@ -57,14 +54,7 @@ public class WorkoutPanel extends JPanel {
     public WorkoutPanel(WorkoutService workoutService, ExerciseService exerciseService) {
         this.workoutService = workoutService;
         this.exerciseService = exerciseService;
-        setLayout(new BorderLayout(5, 5));
-
-        // Buttons first and the label last: when the label text changes, the buttons do not move.
-        JPanel statusRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        statusRow.add(startButton);
-        statusRow.add(finishButton);
-        statusRow.add(discardButton);
-        statusRow.add(statusLabel);
+        Ui.page(this);
 
         // A 50-character name would make the drop-down very wide and push Add Set off the screen.
         // The prototype fixes the width to a normal name; a long name ends in "..." and the tooltip shows all of it.
@@ -74,39 +64,31 @@ public class WorkoutPanel extends JPanel {
             exerciseBox.setToolTipText(selected == null ? null : selected.toString());
             loadLastTime();                                    // a new exercise was picked
         });
-
         repsBox.setSelectedItem(10);                           // a common starting point
-
-        JPanel setRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        setRow.add(new JLabel("Exercise:"));
-        setRow.add(exerciseBox);
-        setRow.add(new JLabel("Reps:"));
-        setRow.add(repsBox);
-        setRow.add(new JLabel("Weight (kg):"));
-        setRow.add(weightField);
-        setRow.add(addSetButton);
+        weightField.putClientProperty("JTextField.placeholderText", "e.g. 60");
 
         // "Last time" hint on its own line under the fields, so a long text never pushes Add Set away
         lastTimeLabel.setForeground(Theme.MUTED_TEXT);
-        lastTimeLabel.setBorder(BorderFactory.createEmptyBorder(0, 8, 4, 0));
+        totalLabel.setForeground(Theme.MUTED_TEXT);
 
-        JPanel logBox = new JPanel(new BorderLayout());
-        logBox.setBorder(BorderFactory.createTitledBorder("Log a set"));
-        logBox.add(setRow, BorderLayout.CENTER);
-        logBox.add(lastTimeLabel, BorderLayout.SOUTH);
+        JPanel logContent = new JPanel(new BorderLayout(0, 10));
+        logContent.setOpaque(false);
+        logContent.add(Ui.row(Ui.muted("Exercise"), exerciseBox, Ui.muted("Reps"), repsBox,
+                Ui.muted("Weight (kg)"), weightField, addSetButton), BorderLayout.CENTER);
+        logContent.add(lastTimeLabel, BorderLayout.SOUTH);
 
-        JPanel top = new JPanel(new BorderLayout());
-        top.add(statusRow, BorderLayout.NORTH);
-        top.add(logBox, BorderLayout.CENTER);
+        JPanel setsContent = new JPanel(new BorderLayout(0, 12));
+        setsContent.setOpaque(false);
+        setsContent.add(Ui.scroll(table), BorderLayout.CENTER);
+        setsContent.add(Ui.row(editSetButton, removeSetButton), BorderLayout.SOUTH);
 
-        JPanel bottom = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        bottom.add(removeSetButton);
-        bottom.add(editSetButton);
-        bottom.add(totalLabel);
+        JPanel body = new JPanel(new BorderLayout(0, 20));
+        body.setOpaque(false);
+        body.add(Ui.card("Log a set", null, logContent), BorderLayout.NORTH);
+        body.add(Ui.card("Sets", totalLabel, setsContent), BorderLayout.CENTER);
 
-        add(top, BorderLayout.NORTH);
-        add(new JScrollPane(table), BorderLayout.CENTER);
-        add(bottom, BorderLayout.SOUTH);
+        add(Ui.header("Workout", statusLabel, startButton, finishButton, discardButton), BorderLayout.NORTH);
+        add(body, BorderLayout.CENTER);
 
         startButton.addActionListener(e -> startWorkout());
         finishButton.addActionListener(e -> finishWorkout());

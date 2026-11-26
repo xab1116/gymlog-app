@@ -34,7 +34,7 @@ import java.util.List;
  */
 public class MainFrame extends JFrame {
     private static final String[] SCREENS = {"Dashboard", "Workout", "Exercises", "History"};
-    public static final String VERSION = "v1.1";                // shown under the logo and in the title; update with each git tag
+    public static final String VERSION = "v2.0";                // shown under the logo and in the title; update with each git tag
 
     private final WorkoutService workoutService;
     private final DashboardPanel dashboardPanel;

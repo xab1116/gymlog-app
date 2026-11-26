@@ -8,7 +8,7 @@ import javax.swing.SwingUtilities;
 public class Main {
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
-            Theme.useThemeFont();                              // before the window is built, so every part gets it
+            Theme.install();                                   // the look and font, before any window is built
             new MainFrame().setVisible(true);
         });
     }

@@ -1,11 +1,17 @@
 package com.gymlog.ui;
 
+import com.formdev.flatlaf.FlatLaf;
+import com.formdev.flatlaf.FlatLightLaf;
+
 import javax.swing.UIManager;
 import javax.swing.plaf.FontUIResource;
 import java.awt.Color;
+import java.awt.Dimension;
 import java.awt.Font;
-import java.util.ArrayList;
+import java.awt.GraphicsEnvironment;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 /**
  * All colors and fonts in one place, so they are easy to change.
@@ -42,11 +48,14 @@ public final class Theme {
     public static final Color LINE = GRAY_200;
     public static final Color EMPTY_DAY = GRAY_100;
     public static final Color SHADOW = new Color(0, 0, 0, 10);       // black at about 4% opacity
+    public static final Color SELECTION = new Color(0xE3F2EA);       // a light tint of the accent for selected rows
+    public static final Color DANGER = new Color(0xC0392B);          // destructive actions (discard, delete)
 
-    // the one font for the whole app. Change it here only.
-    // If a computer does not have it (for example Windows), Java falls back to its default font.
-    public static final String FONT_NAME = "Helvetica";
+    // the one font for the whole app: the first of these that the computer has
+    // (Segoe UI on Windows, Helvetica Neue on macOS), so the app looks native everywhere.
+    public static final String FONT_NAME = pickFont("Inter", "Segoe UI", "Helvetica Neue", "Helvetica", "Arial");
 
+    public static final Font TITLE = new Font(FONT_NAME, Font.BOLD, 24);
     public static final Font LOGO = new Font(FONT_NAME, Font.BOLD, 22);
     public static final Font NAV = new Font(FONT_NAME, Font.PLAIN, 15);
     public static final Font HEADING = new Font(FONT_NAME, Font.BOLD, 15);
@@ -56,15 +65,48 @@ public final class Theme {
     public static final Font REPORT = new Font(Font.MONOSPACED, Font.PLAIN, 13);
 
     /**
-     * Makes the standard Swing parts (buttons, text fields, drop-downs, tables, dialogs) use FONT_NAME too.
-     * Each part keeps its own size and style; only the font name changes. Call it once, before any window is built.
+     * Installs the look of the whole app. Call it once in main(), before any window is built.
+     * FlatLaf gives every standard Swing part (buttons, fields, drop-downs, tables, dialogs, scroll bars) a modern
+     * flat look; the lines below only tune it to our colors and spacing.
      */
-    public static void useThemeFont() {
-        List<Object> keys = new ArrayList<>(UIManager.getLookAndFeelDefaults().keySet());
-        for (Object key : keys) {
-            if (UIManager.get(key) instanceof FontUIResource old) {      // only the entries that are fonts
-                UIManager.put(key, new FontUIResource(FONT_NAME, old.getStyle(), old.getSize()));
+    public static void install() {
+        FlatLaf.setGlobalExtraDefaults(Map.of("@accentColor", hex(ACCENT)));
+        FlatLightLaf.setup();
+        UIManager.put("defaultFont", new FontUIResource(FONT_NAME, Font.PLAIN, 13));
+        UIManager.put("Button.arc", 10);
+        UIManager.put("Component.arc", 10);
+        UIManager.put("TextComponent.arc", 10);
+        UIManager.put("Component.focusWidth", 1);
+        UIManager.put("ScrollBar.thumbArc", 999);
+        UIManager.put("ScrollBar.width", 10);
+        UIManager.put("Table.rowHeight", 30);
+        UIManager.put("Table.showHorizontalLines", true);
+        UIManager.put("Table.showVerticalLines", false);
+        UIManager.put("Table.intercellSpacing", new Dimension(0, 1));
+        UIManager.put("Table.gridColor", GRAY_100);
+        UIManager.put("Table.selectionBackground", SELECTION);
+        UIManager.put("Table.selectionForeground", TEXT);
+        UIManager.put("Table.selectionInactiveBackground", SELECTION);
+        UIManager.put("Table.selectionInactiveForeground", TEXT);
+        UIManager.put("TableHeader.height", 32);
+        UIManager.put("TableHeader.background", Color.WHITE);
+        UIManager.put("TableHeader.foreground", MUTED_TEXT);
+        UIManager.put("TableHeader.separatorColor", Color.WHITE);
+        UIManager.put("TableHeader.bottomSeparatorColor", LINE);
+    }
+
+    private static String pickFont(String... wanted) {
+        List<String> installed = Arrays.asList(
+                GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames());
+        for (String name : wanted) {
+            if (installed.contains(name)) {
+                return name;
             }
         }
+        return Font.SANS_SERIF;                                  // Java's own fallback
+    }
+
+    private static String hex(Color c) {
+        return String.format("#%02x%02x%02x", c.getRed(), c.getGreen(), c.getBlue());
     }
 }
