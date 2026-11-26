@@ -6,6 +6,7 @@ import com.gymlog.exception.NotFoundException;
 import com.gymlog.exception.ValidationException;
 import com.gymlog.model.Exercise;
 import com.gymlog.model.Muscle;
+import com.gymlog.util.ExerciseNames;
 
 import java.util.List;
 
@@ -100,8 +101,10 @@ public class ExerciseService {
         return text == null ? "" : text.trim();
     }
 
+    /** BR-01: required, at most 80 characters, and spelled the same way as the library (Pull-Up, Hammer Curl). */
     private static String validName(String name) throws ValidationException {
         String n = clean(name);
+        n = n.isEmpty() ? n : ExerciseNames.normalize(n);
         if (n.isEmpty()) {
             throw new ValidationException("Exercise name is required.");
         }

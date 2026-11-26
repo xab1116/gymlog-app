@@ -42,6 +42,8 @@ architecture with business rules enforced in the service layer and in the databa
 - **Muscle groups with subgroups:** Chest; Back (Lats, Middle Back, Lower Back); Shoulders (Delts, Traps, Neck);
   Arms (Biceps, Triceps, Forearms); Legs (Quadriceps, Hamstrings, Glutes, Calves, Adductors, Abductors);
   Core (Abdominals).
+- **One spelling for every name:** Pull-Up (never Pullups / Pull Ups), Hammer Curl, One-Arm, EZ-Bar. The library is
+  cleaned by `db/names.py`, and names you type get the same rules, so "push up" is caught as a duplicate of Push-Up.
 - **Your own exercises** can be added, but only with a muscle that belongs to the chosen group: the form only offers
   that group's muscles, the service checks it, and a foreign key in the database makes a wrong pair impossible.
 - **kg or lb:** switch the unit from the sidebar (remembered between runs). Everything is stored in kg, so
@@ -57,7 +59,7 @@ architecture with business rules enforced in the service layer and in the databa
 | UI | Swing, FlatLaf, custom Graphics2D components, SwingWorker for background work |
 | Data | MySQL 8, JDBC with PreparedStatement and try-with-resources, one transaction for multi-table deletes |
 | Build | Maven (shade plugin builds one runnable jar) |
-| Tests | JUnit 5, 84 tests, run by GitHub Actions on every push |
+| Tests | JUnit 5, 107 tests, run by GitHub Actions on every push |
 
 ## Architecture
 ```
@@ -117,8 +119,9 @@ disagree with the muscle. `db/seed_data.sql` is generated from free-exercise-db 
    mysql -u gym_user -p gymlog < db/starter_routines.sql
    ```
    `schema.sql` drops and recreates the tables, so running it again erases all data.
-   Upgrading an older database instead (keeps your workouts): from v1 run `migrate_v2.sql`, the seed, then
-   `migrate_v3.sql`; from v2 run only `migrate_v3.sql` (and optionally `starter_routines.sql`).
+   Upgrading an older database instead (keeps your workouts): from v1 run `migrate_v2.sql`, the seed,
+   `migrate_v3.sql`, then `migrate_v4.sql`; from v2 run `migrate_v3.sql` and `migrate_v4.sql`; from v3 only
+   `migrate_v4.sql` (and optionally `starter_routines.sql`).
 4. Copy `config/config.properties.example` to `config/config.properties` and fill in your password.
    This file is gitignored, so credentials never reach the repository.
 5. Build and run **from the project folder** (the app reads `config/config.properties` from the current folder):
@@ -131,7 +134,7 @@ disagree with the muscle. `db/seed_data.sql` is generated from free-exercise-db 
 ```
 mvn test
 ```
-84 JUnit 5 tests cover every business rule (BR-01 to BR-10), routines, exercise cards, workout duration, the muscle
+107 JUnit 5 tests cover every business rule (BR-01 to BR-10), routines, exercise cards, workout duration, the muscle
 split, personal records (including the Epley one-rep max), progress per day, kg/lb conversion, the history date filter, and the status rules. They run against in-memory DAOs in `src/test`, so they need no database
 and run in under a second. GitHub Actions runs them on every push.
 
@@ -148,11 +151,11 @@ src/main/java/com/gymlog/
               RoutineItem, PersonalRecord, ProgressPoint, LoggedSet, DashboardStats, LastSet
   exception/  ValidationException, DomainException, NotFoundException, DataAccessException
   report/     ProgressReport
-  util/       TextFormat, Units
+  util/       TextFormat, Units, ExerciseNames
 src/test/java/com/gymlog/   WorkoutServiceTest, WorkoutFlowTest, RoutineServiceTest, ExerciseServiceTest,
                             WorkoutStatusTest, in-memory fake DAOs
-db/                         schema.sql, seed_data.sql (generated), generate_seed.py, starter_routines.sql,
-                            migrate_v2.sql, migrate_v3.sql
+db/                         schema.sql, seed_data.sql (generated), generate_seed.py, names.py, starter_routines.sql,
+                            migrate_v2.sql, migrate_v3.sql, migrate_v4.sql
 ```
 
 ## Background and credits

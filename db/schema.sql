@@ -1,6 +1,6 @@
 -- GymLog schema (MySQL 8.0.16 or later, so CHECK constraints are enforced)
 -- Fresh install:  mysql -u gym_user -p gymlog < db/schema.sql   then   < db/seed_data.sql
--- Upgrading instead? v1 database: run db/migrate_v2.sql then db/migrate_v3.sql; v2: only migrate_v3.sql.
+-- Upgrading instead? v1: migrate_v2.sql, seed_data.sql, migrate_v3.sql, migrate_v4.sql; v2: migrate_v3 and v4; v3: v4.
 
 DROP TABLE IF EXISTS workout_set;
 DROP TABLE IF EXISTS workout_exercise;

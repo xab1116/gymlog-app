@@ -73,6 +73,16 @@ class ExerciseServiceTest {
     }
 
     @Test
+    @DisplayName("BR-01: \"push up\" is the same exercise as \"Push-Up\"")
+    void spellingVariantsAreDuplicates() throws Exception {
+        service.add("Push-Up", "Chest", "Chest", "", true);
+        assertThrows(ValidationException.class, () -> service.add("push up", "Chest", "Chest", "", true));
+        assertThrows(ValidationException.class, () -> service.add("Pushups", "Chest", "Chest", "", true));
+        service.add("hammer curls", "Arms", "Biceps", "Dumbbell", true);
+        assertEquals("Hammer Curl", dao.findByName("Hammer Curl").getName());   // stored with the library spelling
+    }
+
+    @Test
     void blankNameIsRefused() {
         assertThrows(ValidationException.class, () -> service.add("   ", "Chest", "Chest", "", true));
     }

@@ -2,9 +2,14 @@
 
 Usage:  python3 db/generate_seed.py path/to/exercises.json > db/seed_data.sql
 Each exercise keeps its first primary muscle, mapped to the muscle ids in db/schema.sql.
+Names get one consistent spelling (see names.py), e.g. Pullups / Pull Ups -> Pull-Up.
 """
 import json
+import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from names import normalize                                   # one spelling: Pull-Up, Hammer Curl, One-Arm ...
 
 MUSCLE_IDS = {
     "chest": 1, "lats": 2, "middle back": 3, "lower back": 4, "shoulders": 5, "traps": 6, "neck": 7,
@@ -33,7 +38,7 @@ def main(path):
         muscle = MUSCLE_IDS[e["primaryMuscles"][0]]
         steps = "\n".join(s.strip() for s in (e.get("instructions") or []) if s.strip()) or None
         rows.append("(%s, %d, %s, %s, %s, %s)" % (
-            sql(e["name"].strip()), muscle, sql(title(e.get("equipment"))), sql(e.get("level")),
+            sql(normalize(e["name"])), muscle, sql(title(e.get("equipment"))), sql(e.get("level")),
             sql(title(e.get("category"))), sql(steps)))
 
     out = sys.stdout
