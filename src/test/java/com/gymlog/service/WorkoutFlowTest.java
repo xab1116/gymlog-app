@@ -4,6 +4,7 @@ import com.gymlog.exception.DomainException;
 import com.gymlog.exception.NotFoundException;
 import com.gymlog.model.Exercise;
 import com.gymlog.model.PersonalRecord;
+import com.gymlog.model.ProgressPoint;
 import com.gymlog.model.Workout;
 import com.gymlog.model.WorkoutExercise;
 import com.gymlog.model.WorkoutStatus;
@@ -205,6 +206,28 @@ class WorkoutFlowTest {
         assertEquals(new BigDecimal("82.50"), r.estimatedOneRepMax());
         assertEquals(10, r.mostReps());
         assertEquals(new BigDecimal("600.00"), r.bestSetVolume());
+    }
+
+    @Test
+    @DisplayName("progress: one point per day, oldest first, best set and day volume")
+    void progressPerDay() throws Exception {
+        int later = workoutDao.addWorkout(LocalDate.of(2026, 11, 8), WorkoutStatus.COMPLETED);
+        workoutDao.insertSet(later, bench.getId(), 5, new BigDecimal("80.00"));
+        int earlier = workoutDao.addWorkout(LocalDate.of(2026, 11, 1), WorkoutStatus.COMPLETED);
+        workoutDao.insertSet(earlier, bench.getId(), 10, new BigDecimal("60.00"));
+        workoutDao.insertSet(earlier, bench.getId(), 8, new BigDecimal("65.00"));
+        workoutDao.insertSet(earlier, curl.getId(), 10, new BigDecimal("30.00"));    // another exercise: ignored
+        int open = workouts.start().getId();
+        workouts.addSet(open, bench, "1", "150");                                   // not finished: ignored
+
+        List<ProgressPoint> points = workouts.progress(bench.getId());
+        assertEquals(2, points.size());
+        assertEquals(LocalDate.of(2026, 11, 1), points.get(0).date());
+        assertEquals(new BigDecimal("65.00"), points.get(0).heaviest());
+        assertEquals(new BigDecimal("1120.00"), points.get(0).volume());            // 600 + 520
+        assertEquals(new BigDecimal("82.33"), points.get(0).estimatedOneRepMax());  // 65 x (1 + 8/30)
+        assertEquals(new BigDecimal("80.00"), points.get(1).heaviest());
+        assertTrue(workouts.progress(squat.getId()).isEmpty());
     }
 
     @Test

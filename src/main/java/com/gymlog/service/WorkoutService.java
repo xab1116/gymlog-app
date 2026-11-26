@@ -11,6 +11,7 @@ import com.gymlog.model.Exercise;
 import com.gymlog.model.LastSet;
 import com.gymlog.model.LoggedSet;
 import com.gymlog.model.PersonalRecord;
+import com.gymlog.model.ProgressPoint;
 import com.gymlog.model.Routine;
 import com.gymlog.model.RoutineItem;
 import com.gymlog.model.Workout;
@@ -34,6 +35,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 /** Business rules for workouts, their exercises, and sets: BR-02 to BR-06, BR-08, BR-09. */
 public class WorkoutService {
@@ -318,6 +320,23 @@ public class WorkoutService {
         List<PersonalRecord> records = new ArrayList<>(best.values());
         records.sort(Comparator.comparing(r -> r.exercise().getName().toLowerCase()));
         return records;
+    }
+
+    /** How one exercise went over time: one point per day it was done in a completed workout, oldest first. */
+    public List<ProgressPoint> progress(int exerciseId) {
+        Map<LocalDate, ProgressPoint> byDate = new TreeMap<>();     // sorted by date
+        for (LoggedSet set : workoutDao.findCompletedLoggedSets()) {
+            if (set.exercise().getId() != exerciseId) {
+                continue;
+            }
+            BigDecimal oneRepMax = estimatedOneRepMax(set.weightKg(), set.reps());
+            ProgressPoint old = byDate.get(set.date());
+            byDate.put(set.date(), old == null
+                    ? new ProgressPoint(set.date(), set.weightKg(), oneRepMax, set.volume())
+                    : new ProgressPoint(set.date(), set.weightKg().max(old.heaviest()),
+                            oneRepMax.max(old.estimatedOneRepMax()), set.volume().add(old.volume())));
+        }
+        return new ArrayList<>(byDate.values());
     }
 
     public static BigDecimal estimatedOneRepMax(BigDecimal weight, int reps) {

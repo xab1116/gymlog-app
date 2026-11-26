@@ -46,6 +46,7 @@ public class WorkoutPanel extends JPanel {
     private final JButton routineButton = Ui.secondary("Start a Routine");
     private final JButton finishButton = Ui.primary("Finish");
     private final JButton discardButton = Ui.danger("Discard");
+    private final RestTimer restTimer = new RestTimer();
     private final JPanel cards = new JPanel();              // the exercise cards, one under the other
     private final Timer clock = new Timer(1000, e -> showStatus());   // ticks on the Swing thread, no database work
 
@@ -74,8 +75,12 @@ public class WorkoutPanel extends JPanel {
         scroll.getViewport().setOpaque(false);
         scroll.getVerticalScrollBar().setUnitIncrement(16);
 
-        add(Ui.header("Workout", statusLabel, startButton, routineButton, finishButton, discardButton),
+        JPanel header = new JPanel(new BorderLayout(0, 12));
+        header.setOpaque(false);
+        header.add(Ui.header("Workout", statusLabel, startButton, routineButton, finishButton, discardButton),
                 BorderLayout.NORTH);
+        header.add(restTimer, BorderLayout.SOUTH);           // the rest countdown, under the buttons
+        add(header, BorderLayout.NORTH);
         add(scroll, BorderLayout.CENTER);
 
         startButton.addActionListener(e -> startEmpty());
@@ -180,7 +185,10 @@ public class WorkoutPanel extends JPanel {
             BackgroundTask.run(this, add, () -> {
                 workoutService.addSet(workoutId, exercise, r, w, unit);
                 return null;
-            }, done -> refresh(), this::refresh);
+            }, done -> {
+                restTimer.start();                             // rest starts now
+                refresh();
+            }, this::refresh);
         };
         add.addActionListener(e -> addSet.run());
         weight.addActionListener(e -> addSet.run());           // Enter in the weight field also adds the set
@@ -281,6 +289,10 @@ public class WorkoutPanel extends JPanel {
         routineButton.setVisible(!active);
         finishButton.setVisible(active);
         discardButton.setVisible(active);
+        restTimer.setVisible(active);
+        if (!active) {
+            restTimer.reset();
+        }
         showStatus();
     }
 

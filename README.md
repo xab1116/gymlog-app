@@ -28,11 +28,14 @@ architecture with business rules enforced in the service layer and in the databa
 - **Workouts made of exercise cards.** Start an empty workout or a routine, add exercises with a search box
   (type any part of the name: "incl db" finds Incline Dumbbell Press), and log each set inside its exercise's card.
   Each card shows the routine target ("4 x 8, 3 of 4 sets done") and what you lifted last time, and pre-fills the next set.
+- **Rest timer:** after every set a countdown starts (30 s to 5 min, remembered), with +15 s and Skip, and a beep
+  when the rest is over.
 - **Live logging and a running clock.** A workout is saved the moment you start it and every set the moment you add
   it, so closing the app never loses a workout; the header shows the time since you started.
 - **Finish summary:** duration, sets, volume, and the **muscle split** (share of sets per muscle group).
 - **Routines:** create, rename, and delete routines; add exercises with target sets and reps; reorder them; start one.
-- **Records:** for every exercise, the heaviest weight (and when), estimated one-rep max (Epley), most reps, and best set.
+- **Records:** for every exercise, the heaviest weight (and when), estimated one-rep max (Epley), most reps, and best set,
+  plus a **progress chart** (estimated 1RM, heaviest set, or volume per training day), drawn with Graphics2D.
 - **History** with status and date filters, workout name and duration; double-click a workout for its summary.
 - **Exercise library of 870+ exercises** from the open [free-exercise-db](https://github.com/yuhonas/free-exercise-db),
   each with its muscle, equipment, level, category, and step-by-step instructions (double-click a row).
@@ -54,7 +57,7 @@ architecture with business rules enforced in the service layer and in the databa
 | UI | Swing, FlatLaf, custom Graphics2D components, SwingWorker for background work |
 | Data | MySQL 8, JDBC with PreparedStatement and try-with-resources, one transaction for multi-table deletes |
 | Build | Maven (shade plugin builds one runnable jar) |
-| Tests | JUnit 5, 83 tests, run by GitHub Actions on every push |
+| Tests | JUnit 5, 84 tests, run by GitHub Actions on every push |
 
 ## Architecture
 ```
@@ -128,8 +131,8 @@ disagree with the muscle. `db/seed_data.sql` is generated from free-exercise-db 
 ```
 mvn test
 ```
-83 JUnit 5 tests cover every business rule (BR-01 to BR-10), routines, exercise cards, workout duration, the muscle
-split, personal records (including the Epley one-rep max), kg/lb conversion, the history date filter, and the status rules. They run against in-memory DAOs in `src/test`, so they need no database
+84 JUnit 5 tests cover every business rule (BR-01 to BR-10), routines, exercise cards, workout duration, the muscle
+split, personal records (including the Epley one-rep max), progress per day, kg/lb conversion, the history date filter, and the status rules. They run against in-memory DAOs in `src/test`, so they need no database
 and run in under a second. GitHub Actions runs them on every push.
 
 ## Project layout
@@ -137,15 +140,15 @@ and run in under a second. GitHub Actions runs them on every push.
 src/main/java/com/gymlog/
   Main.java
   ui/         MainFrame, HomePanel, WorkoutPanel, RoutinesPanel, HistoryPanel, RecordsPanel, ExercisePanel,
-              DashboardPanel, ExercisePicker, SummaryView, BackgroundTask, Ui, Theme, DataTable,
+              DashboardPanel, ExercisePicker, SummaryView, ProgressChart, RestTimer, BackgroundTask, Ui, Theme, DataTable,
               ReadOnlyTableModel, NavButton, RoundedPanel, StatCard, WeekBarChart, YearCalendar
   service/    ExerciseService, WorkoutService, RoutineService
   dao/        ExerciseDao, WorkoutDao, RoutineDao, JdbcExerciseDao, JdbcWorkoutDao, JdbcRoutineDao, DbConnection
   model/      Exercise, Muscle, Workout, WorkoutSet, WorkoutStatus, WorkoutExercise, WorkoutSummary, Routine,
-              RoutineItem, PersonalRecord, LoggedSet, DashboardStats, LastSet
+              RoutineItem, PersonalRecord, ProgressPoint, LoggedSet, DashboardStats, LastSet
   exception/  ValidationException, DomainException, NotFoundException, DataAccessException
   report/     ProgressReport
-  util/       TextFormat
+  util/       TextFormat, Units
 src/test/java/com/gymlog/   WorkoutServiceTest, WorkoutFlowTest, RoutineServiceTest, ExerciseServiceTest,
                             WorkoutStatusTest, in-memory fake DAOs
 db/                         schema.sql, seed_data.sql (generated), generate_seed.py, starter_routines.sql,
