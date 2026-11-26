@@ -32,7 +32,7 @@ public class HistoryPanel extends JPanel {
             new Class<?>[]{Integer.class, LocalDate.class, String.class, Integer.class, BigDecimal.class});
     private final DataTable workoutTable = new DataTable(workoutModel);
     private final ReadOnlyTableModel setModel = new ReadOnlyTableModel(
-            new String[]{"#", "Exercise", "Muscle group", "Reps", "Weight (kg)", "Volume"},
+            new String[]{"#", "Exercise", "Muscle", "Reps", "Weight (kg)", "Volume"},
             new Class<?>[]{Integer.class, String.class, String.class, Integer.class,
                     BigDecimal.class, BigDecimal.class});
     private final DataTable setTable = new DataTable(setModel);
@@ -133,7 +133,7 @@ public class HistoryPanel extends JPanel {
             int number = 1;
             for (WorkoutSet set : sets) {
                 setModel.addRow(new Object[]{number++, set.getExercise().getName(),
-                        set.getExercise().getMuscleGroup(), set.getReps(), set.getWeightKg(), set.volume()});
+                        set.getExercise().getMuscle(), set.getReps(), set.getWeightKg(), set.volume()});
             }
         }, null);
     }

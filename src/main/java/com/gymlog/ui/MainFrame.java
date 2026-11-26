@@ -149,7 +149,7 @@ public class MainFrame extends JFrame {
         String from = fromField.getText();
         String to = toField.getText();
         BackgroundTask.run(this, reportButton, () -> workoutService.report(from, to), report -> {
-            JTextArea text = new JTextArea(report.toText(), 18, 72);   // 72 columns fit a 50-character name
+            JTextArea text = new JTextArea(report.toText(), 20, 102);  // 102 columns fit an 80-character name
             text.setEditable(false);
             text.setFont(Theme.REPORT);
             JOptionPane.showMessageDialog(this, new JScrollPane(text), "Progress Report",

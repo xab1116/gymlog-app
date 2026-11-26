@@ -60,18 +60,18 @@ public class ProgressReport {
         sb.append(TextFormat.plural(workoutCount, "completed workout")).append(", ")
           .append(TextFormat.plural(setCount, "set")).append("\n\n");
 
-        // %-50s: names can be up to 50 characters (BR-01), so the numbers always line up.
+        // %-80s: names can be up to 80 characters (BR-01), so the numbers always line up.
         // %16s: right-aligned, wide enough for the largest total.
         sb.append("PERSONAL RECORDS (heaviest kg)\n");
         for (Map.Entry<String, BigDecimal> e : personalRecords.entrySet()) {
-            sb.append(String.format("  %-50s %16s%n", e.getKey(), TextFormat.kg(e.getValue())));
+            sb.append(String.format("  %-80s %16s%n", e.getKey(), TextFormat.kg(e.getValue())));
         }
 
         sb.append("\nVOLUME BY MUSCLE GROUP (reps x kg)\n");
         for (Map.Entry<String, BigDecimal> e : volumeByMuscle.entrySet()) {
-            sb.append(String.format("  %-50s %16s%n", e.getKey(), TextFormat.kg(e.getValue())));
+            sb.append(String.format("  %-80s %16s%n", e.getKey(), TextFormat.kg(e.getValue())));
         }
-        sb.append(String.format("%n  %-50s %16s%n", "TOTAL", TextFormat.kg(totalVolume)));
+        sb.append(String.format("%n  %-80s %16s%n", "TOTAL", TextFormat.kg(totalVolume)));
         return sb.toString();
     }
 }

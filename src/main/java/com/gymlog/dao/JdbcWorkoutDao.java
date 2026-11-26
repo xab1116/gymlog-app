@@ -4,6 +4,7 @@ import com.gymlog.exception.DataAccessException;
 import com.gymlog.model.DashboardStats;
 import com.gymlog.model.Exercise;
 import com.gymlog.model.LastSet;
+import com.gymlog.model.Muscle;
 import com.gymlog.model.Workout;
 import com.gymlog.model.WorkoutSet;
 import com.gymlog.model.WorkoutStatus;
@@ -32,8 +33,10 @@ public class JdbcWorkoutDao implements WorkoutDao {
     /** Set columns plus the exercise they belong to. */
     private static final String SET_SELECT =
             "SELECT s.id, s.workout_id, s.reps, s.weight_kg, "
-            + "e.id AS exercise_id, e.name, e.muscle_group, e.active "
-            + "FROM workout_set s JOIN exercise e ON e.id = s.exercise_id ";
+            + "e.id AS exercise_id, e.name, e.equipment, e.level, e.category, e.active, "
+            + "m.id AS muscle_id, m.name AS muscle, g.name AS muscle_group "
+            + "FROM workout_set s JOIN exercise e ON e.id = s.exercise_id "
+            + "JOIN muscle m ON m.id = e.muscle_id JOIN muscle_group g ON g.id = m.muscle_group_id ";
 
     @Override
     public int insert(LocalDate date, WorkoutStatus status) {
@@ -295,8 +298,10 @@ public class JdbcWorkoutDao implements WorkoutDao {
         List<WorkoutSet> sets = new ArrayList<>();
         try (ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
-                Exercise exercise = new Exercise(rs.getInt("exercise_id"), rs.getString("name"),
-                        rs.getString("muscle_group"), rs.getBoolean("active"));
+                Muscle muscle = new Muscle(rs.getInt("muscle_id"), rs.getString("muscle"), rs.getString("muscle_group"));
+                Exercise exercise = new Exercise(rs.getInt("exercise_id"), rs.getString("name"), muscle,
+                        rs.getString("equipment"), rs.getString("level"), rs.getString("category"),
+                        null, rs.getBoolean("active"));       // instructions are not needed for a set list
                 sets.add(new WorkoutSet(rs.getInt("id"), rs.getInt("workout_id"), exercise,
                         rs.getInt("reps"), rs.getBigDecimal("weight_kg")));
             }

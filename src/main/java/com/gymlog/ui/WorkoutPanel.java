@@ -1,6 +1,7 @@
 package com.gymlog.ui;
 
 import com.gymlog.model.Exercise;
+import com.gymlog.model.Muscle;
 import com.gymlog.model.Workout;
 import com.gymlog.model.WorkoutSet;
 import com.gymlog.service.ExerciseService;
@@ -29,6 +30,7 @@ public class WorkoutPanel extends JPanel {
     private final JButton finishButton = Ui.primary("Finish Workout");
     private final JButton discardButton = Ui.danger("Discard Workout");
 
+    private final JComboBox<String> groupFilter = new JComboBox<>(new String[]{"All groups"});
     private final JComboBox<Exercise> exerciseBox = new JComboBox<>();
     private final JComboBox<Integer> repsBox = repsChoices();
     private final JTextField weightField = new JTextField(6);
@@ -38,7 +40,7 @@ public class WorkoutPanel extends JPanel {
     private final JButton editSetButton = Ui.secondary("Edit Set");
 
     private final ReadOnlyTableModel model = new ReadOnlyTableModel(
-            new String[]{"#", "Exercise", "Muscle group", "Reps", "Weight (kg)", "Volume"},
+            new String[]{"#", "Exercise", "Muscle", "Reps", "Weight (kg)", "Volume"},
             new Class<?>[]{Integer.class, String.class, String.class, Integer.class,
                     BigDecimal.class, BigDecimal.class});
     private final DataTable table = new DataTable(model);
@@ -46,6 +48,7 @@ public class WorkoutPanel extends JPanel {
 
     private Workout current;                                   // null when no workout is in progress
     private List<WorkoutSet> shown = new ArrayList<>();
+    private List<Exercise> allExercises = new ArrayList<>();   // every active exercise; the box shows one group
 
     /** Everything this tab needs, loaded together in the background. */
     private record Data(Workout workout, List<WorkoutSet> sets, List<Exercise> exercises) {
@@ -58,7 +61,8 @@ public class WorkoutPanel extends JPanel {
 
         // A 50-character name would make the drop-down very wide and push Add Set off the screen.
         // The prototype fixes the width to a normal name; a long name ends in "..." and the tooltip shows all of it.
-        exerciseBox.setPrototypeDisplayValue(new Exercise(0, "Incline Dumbbell Press", "Shoulders", true));
+        exerciseBox.setPrototypeDisplayValue(
+                new Exercise(0, "Barbell Bench Press - Medium Grip", new Muscle(0, "Quadriceps", "Legs"), true));
         exerciseBox.addActionListener(e -> {
             Object selected = exerciseBox.getSelectedItem();
             exerciseBox.setToolTipText(selected == null ? null : selected.toString());
@@ -73,8 +77,12 @@ public class WorkoutPanel extends JPanel {
 
         JPanel logContent = new JPanel(new BorderLayout(0, 10));
         logContent.setOpaque(false);
-        logContent.add(Ui.row(Ui.muted("Exercise"), exerciseBox, Ui.muted("Reps"), repsBox,
-                Ui.muted("Weight (kg)"), weightField, addSetButton), BorderLayout.CENTER);
+        JPanel fields = new JPanel(new GridLayout(2, 1, 0, 10));
+        fields.setOpaque(false);
+        fields.add(Ui.row(Ui.muted("Group"), groupFilter, Ui.muted("Exercise"), exerciseBox));
+        fields.add(Ui.row(Ui.muted("Reps"), repsBox, Ui.muted("Weight (kg)"), weightField, addSetButton));
+        logContent.add(fields, BorderLayout.CENTER);
+        groupFilter.addActionListener(e -> fillExercises());   // the exercise list shows only this group
         logContent.add(lastTimeLabel, BorderLayout.SOUTH);
 
         JPanel setsContent = new JPanel(new BorderLayout(0, 12));
@@ -124,16 +132,11 @@ public class WorkoutPanel extends JPanel {
     }
 
     private void show(Data data) {
-        Exercise selected = (Exercise) exerciseBox.getSelectedItem();
-        exerciseBox.removeAllItems();
-        data.exercises().forEach(exerciseBox::addItem);
-        if (selected != null) {                                // keep the same exercise selected
-            for (Exercise e : data.exercises()) {
-                if (e.getId() == selected.getId()) {
-                    exerciseBox.setSelectedItem(e);
-                }
-            }
+        allExercises = data.exercises();
+        if (groupFilter.getItemCount() == 1) {                 // the group names, once
+            allExercises.stream().map(Exercise::getMuscleGroup).distinct().forEach(groupFilter::addItem);
         }
+        fillExercises();
 
         current = data.workout();
         shown = data.sets();
@@ -141,7 +144,7 @@ public class WorkoutPanel extends JPanel {
         BigDecimal total = BigDecimal.ZERO;
         int number = 1;
         for (WorkoutSet set : shown) {
-            model.addRow(new Object[]{number++, set.getExercise().getName(), set.getExercise().getMuscleGroup(),
+            model.addRow(new Object[]{number++, set.getExercise().getName(), set.getExercise().getMuscle(),
                     set.getReps(), set.getWeightKg(), set.volume()});
             total = total.add(set.volume());
         }
@@ -158,6 +161,25 @@ public class WorkoutPanel extends JPanel {
         showState();
     }
 
+    /** Fills the exercise drop-down with the active exercises of the picked group, keeping the selection. */
+    private void fillExercises() {
+        Exercise selected = (Exercise) exerciseBox.getSelectedItem();
+        String group = (String) groupFilter.getSelectedItem();
+        exerciseBox.removeAllItems();
+        for (Exercise e : allExercises) {
+            if ("All groups".equals(group) || e.getMuscleGroup().equals(group)) {
+                exerciseBox.addItem(e);
+            }
+        }
+        if (selected != null) {                                // keep the same exercise selected
+            for (int i = 0; i < exerciseBox.getItemCount(); i++) {
+                if (exerciseBox.getItemAt(i).getId() == selected.getId()) {
+                    exerciseBox.setSelectedIndex(i);
+                }
+            }
+        }
+    }
+
     /** Turns buttons on or off depending on whether a workout is in progress. */
     private void showState() {
         boolean active = current != null;
@@ -171,6 +193,7 @@ public class WorkoutPanel extends JPanel {
         removeSetButton.setEnabled(active);
         editSetButton.setEnabled(active);
         exerciseBox.setEnabled(active);
+        groupFilter.setEnabled(active);
         repsBox.setEnabled(active);
         weightField.setEnabled(active);
     }

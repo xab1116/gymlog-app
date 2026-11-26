@@ -14,6 +14,10 @@ architecture with business rules enforced in the service layer and in the databa
 | --- | --- |
 | ![Exercises](documentation/screenshots/exercises.png) | ![History](documentation/screenshots/history.png) |
 
+| Exercise details |
+| --- |
+| ![Exercise details](documentation/screenshots/details.png) |
+
 ## Features
 - **Live set logging.** A workout is saved the moment you start it and every set the moment you add it, so closing
   the app (or a crash) never loses a workout.
@@ -23,7 +27,14 @@ architecture with business rules enforced in the service layer and in the databa
   (no chart library).
 - **History** with status and date-range filters, and a **progress report** (personal records and volume per
   muscle group).
-- **Exercise library** with search, muscle-group filter, and soft delete (deactivate) for exercises that have history.
+- **Exercise library of 870+ exercises** from the open [free-exercise-db](https://github.com/yuhonas/free-exercise-db),
+  each with its muscle, equipment, level, category, and step-by-step instructions (double-click a row).
+- **Muscle groups with subgroups:** Chest; Back (Lats, Middle Back, Lower Back); Shoulders (Delts, Traps, Neck);
+  Arms (Biceps, Triceps, Forearms); Legs (Quadriceps, Hamstrings, Glutes, Calves, Adductors, Abductors);
+  Core (Abdominals). Filter by group, then by muscle.
+- **Your own exercises** can be added, but only with a muscle that belongs to the chosen group: the form only offers
+  that group's muscles, the service checks it, and a foreign key in the database makes a wrong pair impossible.
+  Exercises with history are deactivated, not deleted.
 - **Responsive UI:** database work never runs on the Swing thread, and the app fails fast with a clear message when
   the database is unreachable (5 s login timeout).
 - **Modern look** with FlatLaf, one shared theme, and the same card layout on every screen.
@@ -35,7 +46,7 @@ architecture with business rules enforced in the service layer and in the databa
 | UI | Swing, FlatLaf, custom Graphics2D components, SwingWorker for background work |
 | Data | MySQL 8, JDBC with PreparedStatement and try-with-resources, one transaction for multi-table deletes |
 | Build | Maven (shade plugin builds one runnable jar) |
-| Tests | JUnit 5, 48 tests, run by GitHub Actions on every push |
+| Tests | JUnit 5, 53 tests, run by GitHub Actions on every push |
 
 ## Architecture
 ```
@@ -55,7 +66,7 @@ architecture with business rules enforced in the service layer and in the databa
 ## Business rules
 | ID | Rule | Enforced in |
 | --- | --- | --- |
-| BR-01 | Exercise name unique (any case) and not blank, max 50 characters; muscle group from a fixed list | `ExerciseService`, UNIQUE, `chk_muscle_group` |
+| BR-01 | Exercise name unique (any case) and not blank, max 80 characters; the muscle must belong to the chosen group; equipment from a fixed list | `ExerciseService`, UNIQUE, `fk_exercise_muscle` |
 | BR-02 | Reps per set 1 to 50 | reps drop-down, `WorkoutService.parseReps()`, `chk_reps` |
 | BR-03 | Weight 0 to 500 kg (0 = bodyweight) | `WorkoutService.parseWeight()`, `chk_weight` |
 | BR-04 | Only active exercises can be logged | `WorkoutService.addSet()` |
@@ -63,6 +74,17 @@ architecture with business rules enforced in the service layer and in the databa
 | BR-06 | Sets change only while IN_PROGRESS; status only moves IN_PROGRESS to COMPLETED | `WorkoutStatus`, `WorkoutService` |
 | BR-07 | An exercise with logged sets cannot be deleted (deactivate it instead) | `ExerciseService.delete()` |
 | BR-08 | At most 40 sets per workout | `WorkoutService.addSet()` |
+
+## Database
+```
+muscle_group (id, name)                         Chest, Back, Shoulders, Arms, Legs, Core
+muscle       (id, name, muscle_group_id FK)     17 subgroups, e.g. Biceps -> Arms
+exercise     (id, name UNIQUE, muscle_id FK, equipment, level CHECK, category, instructions, active)
+workout      (id, workout_date, status CHECK)
+workout_set  (id, workout_id FK, exercise_id FK, reps CHECK 1-50, weight_kg CHECK 0-500)
+```
+An exercise points to one muscle, and the muscle decides the group, so the group is never stored twice and can never
+disagree with the muscle. `db/seed_data.sql` is generated from free-exercise-db by `db/generate_seed.py`.
 
 ## Getting started
 1. Install JDK 21, Maven 3.9, and MySQL 8.0.16 or later.
@@ -72,12 +94,13 @@ architecture with business rules enforced in the service layer and in the databa
    CREATE USER 'gym_user'@'localhost' IDENTIFIED BY 'change_me';
    GRANT ALL PRIVILEGES ON gymlog.* TO 'gym_user'@'localhost';
    ```
-3. Load the tables and the starter exercises:
+3. Load the tables and the 870+ exercises (run from the project folder):
    ```
    mysql -u gym_user -p gymlog < db/schema.sql
    mysql -u gym_user -p gymlog < db/seed_data.sql
    ```
    `schema.sql` drops and recreates the tables, so running it again erases all data.
+   Upgrading a v1 database? Run `db/migrate_v2.sql` instead of `schema.sql` (it keeps your workouts), then the seed.
 4. Copy `config/config.properties.example` to `config/config.properties` and fill in your password.
    This file is gitignored, so credentials never reach the repository.
 5. Build and run **from the project folder** (the app reads `config/config.properties` from the current folder):
@@ -90,8 +113,8 @@ architecture with business rules enforced in the service layer and in the databa
 ```
 mvn test
 ```
-48 JUnit 5 tests cover every business rule (BR-01 to BR-08), editing and removing sets, the history date filter,
-the last-time hint, and the status rules. They run against in-memory DAOs in `src/test`, so they need no database
+53 JUnit 5 tests cover every business rule (BR-01 to BR-08, including the muscle-must-match-group rule), editing
+and removing sets, the history date filter, the last-time hint, and the status rules. They run against in-memory DAOs in `src/test`, so they need no database
 and run in under a second. GitHub Actions runs them on every push.
 
 ## Project layout
@@ -102,21 +125,23 @@ src/main/java/com/gymlog/
               DataTable, ReadOnlyTableModel, NavButton, RoundedPanel, StatCard, WeekBarChart, YearCalendar
   service/    ExerciseService, WorkoutService
   dao/        ExerciseDao, WorkoutDao, JdbcExerciseDao, JdbcWorkoutDao, DbConnection
-  model/      Exercise, Workout, WorkoutSet, WorkoutStatus, DashboardStats, LastSet
+  model/      Exercise, Muscle, Workout, WorkoutSet, WorkoutStatus, DashboardStats, LastSet
   exception/  ValidationException, DomainException, NotFoundException, DataAccessException
   report/     ProgressReport
   util/       TextFormat
 src/test/java/com/gymlog/   WorkoutServiceTest, ExerciseServiceTest, WorkoutStatusTest, in-memory fake DAOs
-db/                         schema.sql, seed_data.sql
+db/                         schema.sql, seed_data.sql (generated), generate_seed.py, migrate_v2.sql
 ```
 
 ## Background and credits
 GymLog started as the final project for CS0070 Java Programming at FEU Tech, built by **Abdullah Banaag** and
 **Kendrick Ethan De Vera** (the graded release is the `v1.1` tag). This `v2.0` version was extended by Abdullah
-Banaag: a redesigned UI with FlatLaf and a shared card layout on every screen, aligned table headers, a JUnit 5 test
-suite with in-memory DAOs, and continuous integration.
+Banaag: a redesigned UI with FlatLaf and a shared card layout on every screen, a normalized exercise database with
+870+ exercises and muscle subgroups, aligned table headers, a JUnit 5 test suite with in-memory DAOs, and continuous
+integration.
 
 - Project structure and business-rule format: [QuickBite template](https://github.com/robitussin/quickbites)
 - UI design principles: [emilkowalski/skills](https://github.com/emilkowalski/skills) (MIT)
 - Dashboard concept (stat cards, week chart, workout calendar): [Marko1310/workoutTracker](https://github.com/Marko1310/workoutTracker)
+- Exercise data: [free-exercise-db](https://github.com/yuhonas/free-exercise-db) by yuhonas (Unlicense, public domain)
 - Look and feel: [FlatLaf](https://www.formdev.com/flatlaf/) (Apache 2.0)

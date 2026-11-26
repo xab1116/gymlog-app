@@ -2,6 +2,7 @@ package com.gymlog.dao;
 
 import com.gymlog.exception.DataAccessException;
 import com.gymlog.model.Exercise;
+import com.gymlog.model.Muscle;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -12,22 +13,29 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class JdbcExerciseDao implements ExerciseDao {
-    private static final String COLUMNS = "id, name, muscle_group, active";
+    /** Exercise columns plus the name of its muscle and of that muscle's group. */
+    private static final String SELECT =
+            "SELECT e.id, e.name, e.equipment, e.level, e.category, e.instructions, e.active, "
+            + "m.id AS muscle_id, m.name AS muscle, g.name AS muscle_group "
+            + "FROM exercise e JOIN muscle m ON m.id = e.muscle_id "
+            + "JOIN muscle_group g ON g.id = m.muscle_group_id ";
 
     @Override
     public List<Exercise> findAll() {
-        return search("", "");
+        return search("", "", "");
     }
 
     @Override
-    public List<Exercise> search(String keyword, String muscleGroup) {
-        String sql = "SELECT " + COLUMNS + " FROM exercise "
-                + "WHERE name LIKE ? AND (? = '' OR muscle_group = ?) ORDER BY muscle_group, name";
+    public List<Exercise> search(String keyword, String muscleGroup, String muscle) {
+        String sql = SELECT + "WHERE e.name LIKE ? AND (? = '' OR g.name = ?) AND (? = '' OR m.name = ?) "
+                + "ORDER BY g.id, m.id, e.name";
         try (Connection con = DbConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setString(1, "%" + keyword + "%");
             ps.setString(2, muscleGroup);
             ps.setString(3, muscleGroup);
+            ps.setString(4, muscle);
+            ps.setString(5, muscle);
             return readAll(ps);
         } catch (SQLException e) {
             throw new DataAccessException("Could not search the exercises", e);
@@ -36,7 +44,7 @@ public class JdbcExerciseDao implements ExerciseDao {
 
     @Override
     public Exercise findById(int id) {
-        String sql = "SELECT " + COLUMNS + " FROM exercise WHERE id = ?";
+        String sql = SELECT + "WHERE e.id = ?";
         try (Connection con = DbConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1, id);
@@ -49,7 +57,7 @@ public class JdbcExerciseDao implements ExerciseDao {
 
     @Override
     public Exercise findByName(String name) {
-        String sql = "SELECT " + COLUMNS + " FROM exercise WHERE name = ?";
+        String sql = SELECT + "WHERE e.name = ?";
         try (Connection con = DbConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setString(1, name);
@@ -61,13 +69,29 @@ public class JdbcExerciseDao implements ExerciseDao {
     }
 
     @Override
+    public List<Muscle> findMuscles() {
+        String sql = "SELECT m.id, m.name, g.name AS muscle_group FROM muscle m "
+                + "JOIN muscle_group g ON g.id = m.muscle_group_id ORDER BY g.id, m.id";
+        try (Connection con = DbConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            List<Muscle> muscles = new ArrayList<>();
+            while (rs.next()) {
+                muscles.add(new Muscle(rs.getInt("id"), rs.getString("name"), rs.getString("muscle_group")));
+            }
+            return muscles;
+        } catch (SQLException e) {
+            throw new DataAccessException("Could not read the muscles", e);
+        }
+    }
+
+    @Override
     public int insert(Exercise exercise) {
-        String sql = "INSERT INTO exercise (name, muscle_group, active) VALUES (?, ?, ?)";
+        String sql = "INSERT INTO exercise (name, muscle_id, equipment, level, category, instructions, active) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?)";
         try (Connection con = DbConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-            ps.setString(1, exercise.getName());
-            ps.setString(2, exercise.getMuscleGroup());
-            ps.setBoolean(3, exercise.isActive());
+            setFields(ps, exercise);
             ps.executeUpdate();
             try (ResultSet keys = ps.getGeneratedKeys()) {
                 keys.next();
@@ -80,19 +104,17 @@ public class JdbcExerciseDao implements ExerciseDao {
 
     @Override
     public boolean update(Exercise exercise) {
-        String sql = "UPDATE exercise SET name = ?, muscle_group = ?, active = ? WHERE id = ?";
+        String sql = "UPDATE exercise SET name = ?, muscle_id = ?, equipment = ?, level = ?, category = ?, "
+                + "instructions = ?, active = ? WHERE id = ?";
         try (Connection con = DbConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setString(1, exercise.getName());
-            ps.setString(2, exercise.getMuscleGroup());
-            ps.setBoolean(3, exercise.isActive());
-            ps.setInt(4, exercise.getId());
+            setFields(ps, exercise);
+            ps.setInt(8, exercise.getId());
             return ps.executeUpdate() > 0;      // 0 rows affected means "not found"
         } catch (SQLException e) {
             throw new DataAccessException("Could not update the exercise", e);
         }
     }
-
     @Override
     public boolean delete(int id) {
         try (Connection con = DbConnection.getConnection();
@@ -118,14 +140,32 @@ public class JdbcExerciseDao implements ExerciseDao {
         }
     }
 
+    /** Parameters 1 to 7, in the same order in INSERT and UPDATE. setString(null) stores NULL. */
+    private static void setFields(PreparedStatement ps, Exercise exercise) throws SQLException {
+        ps.setString(1, exercise.getName());
+        ps.setInt(2, exercise.getMuscleId());
+        ps.setString(3, exercise.getEquipment());
+        ps.setString(4, exercise.getLevel());
+        ps.setString(5, exercise.getCategory());
+        ps.setString(6, exercise.getInstructions());
+        ps.setBoolean(7, exercise.isActive());
+    }
+
     private static List<Exercise> readAll(PreparedStatement ps) throws SQLException {
         List<Exercise> exercises = new ArrayList<>();
         try (ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
-                exercises.add(new Exercise(rs.getInt("id"), rs.getString("name"),
-                        rs.getString("muscle_group"), rs.getBoolean("active")));
+                exercises.add(read(rs));
             }
         }
         return exercises;
+    }
+
+    /** One row of SELECT as an Exercise. */
+    private static Exercise read(ResultSet rs) throws SQLException {
+        Muscle muscle = new Muscle(rs.getInt("muscle_id"), rs.getString("muscle"), rs.getString("muscle_group"));
+        return new Exercise(rs.getInt("id"), rs.getString("name"), muscle, rs.getString("equipment"),
+                rs.getString("level"), rs.getString("category"), rs.getString("instructions"),
+                rs.getBoolean("active"));
     }
 }

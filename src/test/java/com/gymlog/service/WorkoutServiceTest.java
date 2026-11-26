@@ -36,7 +36,7 @@ class WorkoutServiceTest {
         exerciseDao = new FakeExerciseDao();
         workoutDao = new FakeWorkoutDao(exerciseDao);
         service = new WorkoutService(workoutDao, exerciseDao);
-        bench = exerciseDao.findById(exerciseDao.insert(new Exercise(0, "Bench Press", "Chest", true)));
+        bench = exerciseDao.findById(exerciseDao.insert(new Exercise(0, "Bench Press", FakeExerciseDao.CHEST, true)));
     }
 
     // ---------------------------------------------------------------- BR-05 one workout at a time
@@ -107,7 +107,7 @@ class WorkoutServiceTest {
     @Test
     @DisplayName("BR-04: an inactive exercise cannot be logged")
     void inactiveExerciseIsRefused() throws Exception {
-        Exercise old = exerciseDao.findById(exerciseDao.insert(new Exercise(0, "Old Move", "Arms", false)));
+        Exercise old = exerciseDao.findById(exerciseDao.insert(new Exercise(0, "Old Move", FakeExerciseDao.BICEPS, false)));
         int id = service.start().getId();
         assertThrows(DomainException.class, () -> service.addSet(id, old, "10", "20"));
     }

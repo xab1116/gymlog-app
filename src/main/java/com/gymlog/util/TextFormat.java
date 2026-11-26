@@ -47,4 +47,9 @@ public final class TextFormat {
         }
         return date.toString();                               // yyyy-MM-dd
     }
+
+    /** "beginner" -> "Beginner". */
+    public static String capitalize(String text) {
+        return text == null || text.isEmpty() ? text : Character.toUpperCase(text.charAt(0)) + text.substring(1);
+    }
 }
