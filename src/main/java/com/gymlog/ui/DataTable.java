@@ -1,6 +1,7 @@
 package com.gymlog.ui;
 
 import com.gymlog.util.TextFormat;
+import com.gymlog.util.Units;
 
 import javax.swing.JLabel;
 import javax.swing.JTable;
@@ -56,6 +57,8 @@ public class DataTable extends JTable {
         getTableHeader().setDefaultRenderer((table, value, selected, focused, row, column) -> {
             Component c = base.getTableCellRendererComponent(table, value, selected, focused, row, column);
             if (c instanceof JLabel label) {
+                // "Weight (kg)" becomes "Weight (lb)" when the user picked pounds
+                label.setText(String.valueOf(value).replace("(kg)", "(" + Units.label() + ")"));
                 boolean number = Number.class.isAssignableFrom(table.getColumnClass(column));
                 if (isIndexColumn(table.getColumnName(column))) {
                     label.setHorizontalAlignment(SwingConstants.CENTER);
@@ -115,7 +118,7 @@ public class DataTable extends JTable {
 
         @Override
         protected void setValue(Object value) {
-            setText(value == null ? "" : TextFormat.kg((BigDecimal) value));
+            setText(value == null ? "" : TextFormat.weight((BigDecimal) value));   // in kg or lb
         }
     }
 

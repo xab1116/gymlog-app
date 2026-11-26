@@ -8,6 +8,7 @@ import com.gymlog.model.LastSet;
 import com.gymlog.model.Workout;
 import com.gymlog.model.WorkoutSet;
 import com.gymlog.model.WorkoutStatus;
+import com.gymlog.util.Units;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -104,6 +105,32 @@ class WorkoutServiceTest {
     @Test
     void weightIsRoundedToTwoDecimals() throws Exception {
         assertEquals(new BigDecimal("62.56"), WorkoutService.parseWeight(" 62.555 "));
+    }
+
+    @Test
+    @DisplayName("a weight typed in lb is stored in kg")
+    void poundsAreStoredAsKilograms() throws Exception {
+        int id = service.start().getId();
+        service.addSet(id, bench, "10", "135", Units.WeightUnit.LB);
+        assertEquals(new BigDecimal("61.23"), service.findSets(id).get(0).getWeightKg());
+        assertEquals(new BigDecimal("135.0"), Units.fromKg(new BigDecimal("61.23"), Units.WeightUnit.LB));
+    }
+
+    @Test
+    @DisplayName("BR-03 in lb: 0 to 1,102.3 lb, with the message in lb")
+    void poundLimit() throws Exception {
+        int id = service.start().getId();
+        service.addSet(id, bench, "1", "1102.3", Units.WeightUnit.LB);
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.addSet(id, bench, "1", "1102.4", Units.WeightUnit.LB));
+        assertEquals("Weight must be between 0 and 1,102.3 lb.", e.getMessage());
+    }
+
+    @Test
+    void unitConversionBothWays() {
+        assertEquals(new BigDecimal("100.00"), Units.fromKg(new BigDecimal("100"), Units.WeightUnit.KG));
+        assertEquals(new BigDecimal("220.5"), Units.fromKg(new BigDecimal("100"), Units.WeightUnit.LB));
+        assertEquals(new BigDecimal("45.36"), Units.toKg(new BigDecimal("100"), Units.WeightUnit.LB));
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.gymlog.report;
 
 import com.gymlog.model.WorkoutSet;
 import com.gymlog.util.TextFormat;
+import com.gymlog.util.Units;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -62,16 +63,16 @@ public class ProgressReport {
 
         // %-80s: names can be up to 80 characters (BR-01), so the numbers always line up.
         // %16s: right-aligned, wide enough for the largest total.
-        sb.append("PERSONAL RECORDS (heaviest kg)\n");
+        sb.append("PERSONAL RECORDS (heaviest " + Units.label() + ")\n");
         for (Map.Entry<String, BigDecimal> e : personalRecords.entrySet()) {
-            sb.append(String.format("  %-80s %16s%n", e.getKey(), TextFormat.kg(e.getValue())));
+            sb.append(String.format("  %-80s %16s%n", e.getKey(), TextFormat.weight(e.getValue())));
         }
 
-        sb.append("\nVOLUME BY MUSCLE GROUP (reps x kg)\n");
+        sb.append("\nVOLUME BY MUSCLE GROUP (reps x " + Units.label() + ")\n");
         for (Map.Entry<String, BigDecimal> e : volumeByMuscle.entrySet()) {
-            sb.append(String.format("  %-80s %16s%n", e.getKey(), TextFormat.kg(e.getValue())));
+            sb.append(String.format("  %-80s %16s%n", e.getKey(), TextFormat.weight(e.getValue())));
         }
-        sb.append(String.format("%n  %-80s %16s%n", "TOTAL", TextFormat.kg(totalVolume)));
+        sb.append(String.format("%n  %-80s %16s%n", "TOTAL", TextFormat.weight(totalVolume)));
         return sb.toString();
     }
 }

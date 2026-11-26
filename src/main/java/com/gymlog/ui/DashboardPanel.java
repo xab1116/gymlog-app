@@ -3,6 +3,7 @@ package com.gymlog.ui;
 import com.gymlog.model.DashboardStats;
 import com.gymlog.service.WorkoutService;
 import com.gymlog.util.TextFormat;
+import com.gymlog.util.Units;
 
 import javax.swing.Box;
 import javax.swing.JComboBox;
@@ -117,8 +118,9 @@ public class DashboardPanel extends JPanel {
                 TextFormat.plural(stats.getWorkouts(), "completed workout"));
         setsCard.setValue(TextFormat.shortNumber(stats.getSets()), TextFormat.plural(stats.getSets(), "set"));
         repsCard.setValue(TextFormat.shortNumber(stats.getReps()), TextFormat.plural(stats.getReps(), "rep"));
-        kgCard.setValue(TextFormat.shortNumber(stats.getKgLifted().longValue()),   // whole kg
-                TextFormat.kg(stats.getKgLifted()) + " kg");
+        kgCard.setTitle("Total volume (" + Units.label() + ")");
+        kgCard.setValue(TextFormat.shortNumber(Units.fromKg(stats.getKgLifted(), Units.current()).longValue()),
+                TextFormat.weightWithUnit(stats.getKgLifted()));                    // whole kg or lb
         weekChart.setCounts(data.week());
         showCalendar(data.year(), data.yearCounts());
     }

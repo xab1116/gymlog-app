@@ -2,6 +2,7 @@ package com.gymlog.ui;
 
 import com.gymlog.model.WorkoutSummary;
 import com.gymlog.util.TextFormat;
+import com.gymlog.util.Units;
 
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
@@ -24,7 +25,7 @@ public final class SummaryView {
         JPanel stats = new JPanel(new GridLayout(1, 3, 12, 0));
         stats.add(stat("Duration", TextFormat.duration(s.duration())));
         stats.add(stat("Sets", String.valueOf(s.sets())));
-        stats.add(stat("Volume (kg)", TextFormat.kg(s.volume())));
+        stats.add(stat("Volume (" + Units.label() + ")", TextFormat.weight(s.volume())));
 
         JLabel heading = new JLabel("Muscle split");
         heading.setFont(Theme.HEADING);

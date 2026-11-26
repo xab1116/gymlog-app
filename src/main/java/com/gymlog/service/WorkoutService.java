@@ -19,6 +19,7 @@ import com.gymlog.model.WorkoutExercise;
 import com.gymlog.model.WorkoutStatus;
 import com.gymlog.model.WorkoutSummary;
 import com.gymlog.report.ProgressReport;
+import com.gymlog.util.Units;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -146,11 +147,17 @@ public class WorkoutService {
     /** Checks every rule, then saves one set to the workout right away. */
     public void addSet(int workoutId, Exercise selected, String repsText, String weightText)
             throws ValidationException, DomainException, NotFoundException {
+        addSet(workoutId, selected, repsText, weightText, Units.WeightUnit.KG);
+    }
+
+    /** weightText is in the given unit; it is stored in kg. */
+    public void addSet(int workoutId, Exercise selected, String repsText, String weightText, Units.WeightUnit unit)
+            throws ValidationException, DomainException, NotFoundException {
         if (selected == null) {
             throw new ValidationException("Choose an exercise.");
         }
         int reps = parseReps(repsText);                        // BR-02
-        BigDecimal weight = parseWeight(weightText);           // BR-03
+        BigDecimal weight = parseWeight(weightText, unit);     // BR-03
 
         Workout workout = find(workoutId);
         requireEditable(workout);                              // BR-06
@@ -171,8 +178,14 @@ public class WorkoutService {
     /** Changes the reps and weight of one set. The same rules as adding a set apply. */
     public void editSet(int workoutId, int setId, String repsText, String weightText)
             throws ValidationException, DomainException, NotFoundException {
+        editSet(workoutId, setId, repsText, weightText, Units.WeightUnit.KG);
+    }
+
+    /** weightText is in the given unit; it is stored in kg. */
+    public void editSet(int workoutId, int setId, String repsText, String weightText, Units.WeightUnit unit)
+            throws ValidationException, DomainException, NotFoundException {
         int reps = parseReps(repsText);                        // BR-02
-        BigDecimal weight = parseWeight(weightText);           // BR-03
+        BigDecimal weight = parseWeight(weightText, unit);     // BR-03
         requireEditable(find(workoutId));                      // BR-06
         if (!workoutDao.updateSet(workoutId, setId, reps, weight)) {
             throw new NotFoundException("Set not found. It may have been removed.");
@@ -352,17 +365,27 @@ public class WorkoutService {
 
     /** BR-03: weight must be 0 to 500 kg (0 means bodyweight), kept to 2 decimal places. */
     public static BigDecimal parseWeight(String text) throws ValidationException {
+        return parseWeight(text, Units.WeightUnit.KG);
+    }
+
+    /**
+     * BR-03 for a weight typed in kg or lb: converted to kg first, then the same 0 to 500 kg limit applies
+     * (0 to 1,102.3 lb), and the message names the unit the user typed in.
+     */
+    public static BigDecimal parseWeight(String text, Units.WeightUnit unit) throws ValidationException {
         BigDecimal weight;
         try {
             weight = new BigDecimal(clean(text));
         } catch (NumberFormatException e) {
             throw new ValidationException("Weight must be a number. Use 0 for bodyweight.");
         }
-        weight = weight.setScale(2, RoundingMode.HALF_UP);
-        if (weight.signum() < 0 || weight.compareTo(MAX_WEIGHT) > 0) {
-            throw new ValidationException("Weight must be between 0 and " + MAX_WEIGHT.toPlainString() + " kg.");
+        BigDecimal kg = Units.toKg(weight, unit);
+        if (kg.signum() < 0 || kg.compareTo(MAX_WEIGHT) > 0) {
+            String max = unit == Units.WeightUnit.KG ? MAX_WEIGHT.toPlainString()
+                    : String.format("%,.1f", Units.fromKg(MAX_WEIGHT, unit));
+            throw new ValidationException("Weight must be between 0 and " + max + " " + unit.label() + ".");
         }
-        return weight;
+        return kg;
     }
 
     private static LocalDate parseDate(String text, String label) throws ValidationException {

@@ -23,6 +23,22 @@ public final class TextFormat {
         return String.format("%,.2f", value);
     }
 
+    /** A kg value shown in the chosen unit, without the unit: "1,234.56" (kg) or "2,721.9" (lb). */
+    public static String weight(BigDecimal kg) {
+        BigDecimal v = Units.fromKg(kg, Units.current());
+        return Units.current() == Units.WeightUnit.KG ? String.format("%,.2f", v) : String.format("%,.1f", v);
+    }
+
+    /** The same with the unit: "60.00 kg" or "132.3 lb". */
+    public static String weightWithUnit(BigDecimal kg) {
+        return weight(kg) + " " + Units.label();
+    }
+
+    /** A kg value for a text field, in the chosen unit and without separators: "62.5" or "135". */
+    public static String weightInput(BigDecimal kg) {
+        return Units.fromKg(kg, Units.current()).stripTrailingZeros().toPlainString();
+    }
+
     /** Big card numbers: full up to 999,999, then shortened so they always fit: 29025000 -> "29.0M". */
     public static String shortNumber(long value) {
         if (value < 1_000_000) {

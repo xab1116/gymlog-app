@@ -9,6 +9,7 @@ import com.gymlog.dao.WorkoutDao;
 import com.gymlog.service.ExerciseService;
 import com.gymlog.service.RoutineService;
 import com.gymlog.service.WorkoutService;
+import com.gymlog.util.Units;
 
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -53,6 +54,8 @@ public class MainFrame extends JFrame {
     private final JPanel content = new JPanel(cardLayout);   // holds all screens, shows one at a time
     private final List<NavButton> navButtons = new ArrayList<>();
     private final NavButton reportButton = new NavButton("Progress Report");
+    private final NavButton unitButton = new NavButton(unitText());
+    private String currentScreen = "Home";
 
     public MainFrame() {
         super("GymLog " + VERSION + " - Sets, Reps, and Weight Logger");
@@ -95,6 +98,7 @@ public class MainFrame extends JFrame {
         content.add(dashboardScroll, "Dashboard");
 
         reportButton.addActionListener(e -> showReport());
+        unitButton.addActionListener(e -> switchUnit());
 
         add(buildSidebar(), BorderLayout.WEST);
         add(content, BorderLayout.CENTER);
@@ -136,6 +140,7 @@ public class MainFrame extends JFrame {
         }
 
         sidebar.add(Box.createVerticalGlue());               // pushes the report button to the bottom
+        sidebar.add(unitButton);
         sidebar.add(reportButton);
         sidebar.add(Box.createVerticalStrut(20));
         return sidebar;
@@ -143,6 +148,7 @@ public class MainFrame extends JFrame {
 
     /** Shows one screen, highlights its sidebar button, and reloads its data. */
     private void showScreen(String name) {
+        currentScreen = name;
         cardLayout.show(content, name);
         for (NavButton button : navButtons) {
             button.setActive(button.getText().equals(name));
@@ -156,6 +162,18 @@ public class MainFrame extends JFrame {
             case "Exercises" -> exercisePanel.refresh();
             default -> dashboardPanel.refresh();
         }
+    }
+
+    /** Switches between kg and lb (remembered for next time) and redraws the open screen in the new unit. */
+    private void switchUnit() {
+        Units.set(Units.current() == Units.WeightUnit.KG ? Units.WeightUnit.LB : Units.WeightUnit.KG);
+        unitButton.setText(unitText());
+        showScreen(currentScreen);
+        content.repaint();                                   // table headers read the unit when they paint
+    }
+
+    private static String unitText() {
+        return "Units: " + Units.label() + "  (switch)";
     }
 
     private void showReport() {

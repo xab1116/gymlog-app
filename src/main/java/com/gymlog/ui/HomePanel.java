@@ -172,7 +172,7 @@ public class HomePanel extends JPanel {
             lastTitle.setText(last.workout().getDisplayName() + "  ·  " + TextFormat.relativeDate(
                     last.workout().getDate(), LocalDate.now()));
             String took = last.duration() == null ? "" : TextFormat.duration(last.duration()) + "  ·  ";
-            lastText.setText(took + TextFormat.plural(last.sets(), "set") + "  ·  " + TextFormat.kg(last.volume()) + " kg");
+            lastText.setText(took + TextFormat.plural(last.sets(), "set") + "  ·  " + TextFormat.weightWithUnit(last.volume()));
             lastBars.add(SummaryView.splitBars(last.split()), BorderLayout.NORTH);
         }
         lastBars.revalidate();

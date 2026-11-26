@@ -41,6 +41,8 @@ architecture with business rules enforced in the service layer and in the databa
   Core (Abdominals).
 - **Your own exercises** can be added, but only with a muscle that belongs to the chosen group: the form only offers
   that group's muscles, the service checks it, and a foreign key in the database makes a wrong pair impossible.
+- **kg or lb:** switch the unit from the sidebar (remembered between runs). Everything is stored in kg, so
+  switching never changes your data; what you see and type is converted (the 500 kg limit becomes 1,102.3 lb).
 - **Dashboard** with totals, a weekly bar chart, and a GitHub-style yearly calendar, drawn with Graphics2D.
 - **Responsive UI:** database work never runs on the Swing thread, and the app fails fast with a clear message when
   the database is unreachable (5 s login timeout).
@@ -52,7 +54,7 @@ architecture with business rules enforced in the service layer and in the databa
 | UI | Swing, FlatLaf, custom Graphics2D components, SwingWorker for background work |
 | Data | MySQL 8, JDBC with PreparedStatement and try-with-resources, one transaction for multi-table deletes |
 | Build | Maven (shade plugin builds one runnable jar) |
-| Tests | JUnit 5, 80 tests, run by GitHub Actions on every push |
+| Tests | JUnit 5, 83 tests, run by GitHub Actions on every push |
 
 ## Architecture
 ```
@@ -126,8 +128,8 @@ disagree with the muscle. `db/seed_data.sql` is generated from free-exercise-db 
 ```
 mvn test
 ```
-80 JUnit 5 tests cover every business rule (BR-01 to BR-10), routines, exercise cards, workout duration, the muscle
-split, personal records (including the Epley one-rep max), the history date filter, and the status rules. They run against in-memory DAOs in `src/test`, so they need no database
+83 JUnit 5 tests cover every business rule (BR-01 to BR-10), routines, exercise cards, workout duration, the muscle
+split, personal records (including the Epley one-rep max), kg/lb conversion, the history date filter, and the status rules. They run against in-memory DAOs in `src/test`, so they need no database
 and run in under a second. GitHub Actions runs them on every push.
 
 ## Project layout

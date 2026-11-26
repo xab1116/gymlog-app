@@ -10,6 +10,7 @@ import com.gymlog.service.ExerciseService;
 import com.gymlog.service.RoutineService;
 import com.gymlog.service.WorkoutService;
 import com.gymlog.util.TextFormat;
+import com.gymlog.util.Units;
 
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -151,18 +152,18 @@ public class WorkoutPanel extends JPanel {
         // the next set starts with the last values: this workout's last set, else the target, else last time
         JComboBox<Integer> reps = repsChoices();
         JTextField weight = new JTextField(6);
-        weight.putClientProperty("JTextField.placeholderText", "kg");
+        weight.putClientProperty("JTextField.placeholderText", Units.label());
         LastSet last = card.last();
         if (!sets.isEmpty()) {
             WorkoutSet previous = sets.get(sets.size() - 1);
             reps.setSelectedItem(previous.getReps());
-            weight.setText(previous.getWeightKg().toPlainString());
+            weight.setText(TextFormat.weightInput(previous.getWeightKg()));
         } else if (card.target() != null) {
             reps.setSelectedItem(card.target().targetReps());
-            weight.setText(last == null ? "" : last.weightKg().toPlainString());
+            weight.setText(last == null ? "" : TextFormat.weightInput(last.weightKg()));
         } else if (last != null) {
             reps.setSelectedItem(last.reps());
-            weight.setText(last.weightKg().toPlainString());
+            weight.setText(TextFormat.weightInput(last.weightKg()));
         } else {
             reps.setSelectedItem(10);
         }
@@ -175,8 +176,9 @@ public class WorkoutPanel extends JPanel {
             int workoutId = current.getId();
             String r = String.valueOf(reps.getSelectedItem());
             String w = weight.getText();
+            Units.WeightUnit unit = Units.current();
             BackgroundTask.run(this, add, () -> {
-                workoutService.addSet(workoutId, exercise, r, w);
+                workoutService.addSet(workoutId, exercise, r, w, unit);
                 return null;
             }, done -> refresh(), this::refresh);
         };
@@ -197,7 +199,7 @@ public class WorkoutPanel extends JPanel {
                     + "  (" + sets.size() + " of " + card.target().targetSets() + " sets done)");
         }
         hints.add(last == null ? "No history for this exercise yet"
-                : "Last time: " + TextFormat.kg(last.weightKg()) + " kg x " + last.reps() + " (" + last.date() + ")");
+                : "Last time: " + TextFormat.weightWithUnit(last.weightKg()) + " x " + last.reps() + " (" + last.date() + ")");
         JLabel hint = Ui.muted(String.join("    ·    ", hints));
 
         JPanel head = new JPanel(new BorderLayout(0, 4));
@@ -211,7 +213,8 @@ public class WorkoutPanel extends JPanel {
 
         JPanel bottom = new JPanel(new BorderLayout());
         bottom.setOpaque(false);
-        bottom.add(Ui.row(Ui.muted("Reps"), reps, Ui.muted("Weight (kg)"), weight, add), BorderLayout.WEST);
+        bottom.add(Ui.row(Ui.muted("Reps"), reps, Ui.muted("Weight (" + Units.label() + ")"), weight, add),
+                BorderLayout.WEST);
         bottom.add(Ui.row(FlowLayout.RIGHT, edit, removeSet), BorderLayout.EAST);
 
         RoundedPanel box = new RoundedPanel(Theme.CARD);
@@ -268,7 +271,7 @@ public class WorkoutPanel extends JPanel {
                 "started " + current.getStartedAt().format(DateTimeFormatter.ofPattern("HH:mm")) + "  ·  "
                         + TextFormat.clock(current.duration(LocalDateTime.now())) + "  ·  ";
         statusLabel.setText(current.getDisplayName() + "  ·  " + started + TextFormat.plural(setCount, "set")
-                + "  ·  " + TextFormat.kg(volume) + " kg");
+                + "  ·  " + TextFormat.weightWithUnit(volume));
     }
 
     /** Turns the header buttons on or off depending on whether a workout is in progress. */
@@ -360,11 +363,11 @@ public class WorkoutPanel extends JPanel {
         WorkoutSet set = sets.get(row);
         JComboBox<Integer> editReps = repsChoices();
         editReps.setSelectedItem(set.getReps());               // pre-filled with the current values
-        JTextField editWeight = new JTextField(set.getWeightKg().toPlainString(), 6);
+        JTextField editWeight = new JTextField(TextFormat.weightInput(set.getWeightKg()), 6);
         JPanel form = new JPanel(new GridLayout(2, 2, 8, 8));
         form.add(new JLabel("Reps:"));
         form.add(editReps);
-        form.add(new JLabel("Weight (kg):"));
+        form.add(new JLabel("Weight (" + Units.label() + "):"));
         form.add(editWeight);
 
         int answer = JOptionPane.showConfirmDialog(this, form, "Edit Set " + (row + 1) + " - " + exercise.getName(),
@@ -376,8 +379,9 @@ public class WorkoutPanel extends JPanel {
         int setId = set.getId();
         String reps = String.valueOf(editReps.getSelectedItem());
         String weight = editWeight.getText();
+        Units.WeightUnit unit = Units.current();
         BackgroundTask.run(this, null, () -> {
-            workoutService.editSet(workoutId, setId, reps, weight);
+            workoutService.editSet(workoutId, setId, reps, weight, unit);
             return null;
         }, done -> refresh(), this::refresh);
     }
