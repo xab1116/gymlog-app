@@ -2,19 +2,23 @@ package com.gymlog.dao;
 
 import com.gymlog.model.DashboardStats;
 import com.gymlog.model.LastSet;
+import com.gymlog.model.LoggedSet;
 import com.gymlog.model.Workout;
 import com.gymlog.model.WorkoutSet;
-import com.gymlog.model.WorkoutStatus;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
 /** What the service layer needs from the workout and workout_set tables. Implemented with JDBC. */
 public interface WorkoutDao {
-    /** Creates an empty workout. @return the new workout id */
-    int insert(LocalDate date, WorkoutStatus status);
+    /**
+     * Starts a workout: IN_PROGRESS, dated startedAt's day. name and routineId are null for an empty workout.
+     * @return the new workout id
+     */
+    int insert(LocalDateTime startedAt, String name, Integer routineId);
 
     /** One workout with its set count and volume, or null. */
     Workout findById(int id);
@@ -44,16 +48,28 @@ public interface WorkoutDao {
     boolean deleteSet(int workoutId, int setId);
 
     /**
-     * Changes the status only if the workout still has the expected status.
-     * @return false if no row matched (not found, or someone already changed it)
+     * Marks an IN_PROGRESS workout COMPLETED and records when it ended.
+     * @return false if no IN_PROGRESS workout has that id (not found, or already finished)
      */
-    boolean updateStatus(int id, WorkoutStatus expected, WorkoutStatus target);
+    boolean finish(int id, LocalDateTime finishedAt);
 
-    /** Deletes the workout and all its sets in one transaction. @return false if not found */
+    /** The exercises of a workout (its exercise cards), in order. */
+    List<Integer> findExerciseIds(int workoutId);
+
+    /** Adds an exercise card at the end. @return false if the exercise is already in the workout */
+    boolean addExercise(int workoutId, int exerciseId);
+
+    /** Removes an exercise card and its sets in one transaction. @return false if it was not in the workout */
+    boolean removeExercise(int workoutId, int exerciseId);
+
+    /** Deletes the workout, its exercises, and all its sets in one transaction. @return false if not found */
     boolean delete(int id);
 
     /** Sets of COMPLETED workouts dated from..to (both included). */
     List<WorkoutSet> findCompletedSets(LocalDate from, LocalDate to);
+
+    /** Every set of every COMPLETED workout with the workout's date (for personal records). */
+    List<LoggedSet> findCompletedLoggedSets();
 
     /** Dashboard cards: workouts, sets, reps, and total volume (reps x kg), counting COMPLETED workouts only. */
     DashboardStats findCompletedTotals();

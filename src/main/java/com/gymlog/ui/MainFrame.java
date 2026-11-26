@@ -2,9 +2,12 @@ package com.gymlog.ui;
 
 import com.gymlog.dao.ExerciseDao;
 import com.gymlog.dao.JdbcExerciseDao;
+import com.gymlog.dao.JdbcRoutineDao;
+import com.gymlog.dao.RoutineDao;
 import com.gymlog.dao.JdbcWorkoutDao;
 import com.gymlog.dao.WorkoutDao;
 import com.gymlog.service.ExerciseService;
+import com.gymlog.service.RoutineService;
 import com.gymlog.service.WorkoutService;
 
 import javax.swing.Box;
@@ -27,16 +30,20 @@ import java.awt.Rectangle;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntConsumer;
 
 /**
  * The main window. It creates the DAOs and services and hands them to the panels.
  * A dark sidebar on the left picks which screen the CardLayout shows on the right.
  */
 public class MainFrame extends JFrame {
-    private static final String[] SCREENS = {"Dashboard", "Workout", "Exercises", "History"};
+    private static final String[] SCREENS = {"Home", "Workout", "Routines", "History", "Records", "Exercises", "Dashboard"};
     public static final String VERSION = "v2.0";                // shown under the logo and in the title; update with each git tag
 
     private final WorkoutService workoutService;
+    private final HomePanel homePanel;
+    private final RoutinesPanel routinesPanel;
+    private final RecordsPanel recordsPanel;
     private final DashboardPanel dashboardPanel;
     private final ExercisePanel exercisePanel;
     private final WorkoutPanel workoutPanel;
@@ -52,13 +59,26 @@ public class MainFrame extends JFrame {
 
         ExerciseDao exerciseDao = new JdbcExerciseDao();
         WorkoutDao workoutDao = new JdbcWorkoutDao();
+        RoutineDao routineDao = new JdbcRoutineDao();
         ExerciseService exerciseService = new ExerciseService(exerciseDao);
-        workoutService = new WorkoutService(workoutDao, exerciseDao);
+        RoutineService routineService = new RoutineService(routineDao, exerciseDao);
+        workoutService = new WorkoutService(workoutDao, exerciseDao, routineDao);
 
         dashboardPanel = new DashboardPanel(workoutService);
-        workoutPanel = new WorkoutPanel(workoutService, exerciseService);
+        workoutPanel = new WorkoutPanel(workoutService, exerciseService, routineService);
         exercisePanel = new ExercisePanel(exerciseService);
         historyPanel = new HistoryPanel(workoutService);
+        recordsPanel = new RecordsPanel(workoutService);
+        // Home and Routines start workouts on the Workout screen, then switch to it
+        IntConsumer startRoutine = id -> {
+            workoutPanel.startRoutine(id);
+            showScreen("Workout");
+        };
+        routinesPanel = new RoutinesPanel(routineService, exerciseService, startRoutine);
+        homePanel = new HomePanel(workoutService, routineService, this::showScreen, () -> {
+            workoutPanel.startEmpty();
+            showScreen("Workout");
+        }, startRoutine);
 
         // The dashboard sits in a scroll pane: on a small window (a 1280x720 projector) the calendar
         // is wider than the screen, so a scroll bar appears instead of the calendar being cut off.
@@ -66,10 +86,13 @@ public class MainFrame extends JFrame {
         dashboardScroll.setBorder(null);
         dashboardScroll.getVerticalScrollBar().setUnitIncrement(16);     // normal mouse-wheel speed
         dashboardScroll.getHorizontalScrollBar().setUnitIncrement(16);
-        content.add(dashboardScroll, "Dashboard");           // the name is how CardLayout finds it
+        content.add(homePanel, "Home");                      // the name is how CardLayout finds it
         content.add(workoutPanel, "Workout");
-        content.add(exercisePanel, "Exercises");
+        content.add(routinesPanel, "Routines");
         content.add(historyPanel, "History");
+        content.add(recordsPanel, "Records");
+        content.add(exercisePanel, "Exercises");
+        content.add(dashboardScroll, "Dashboard");
 
         reportButton.addActionListener(e -> showReport());
 
@@ -82,7 +105,7 @@ public class MainFrame extends JFrame {
         setMinimumSize(new Dimension(1024, 640));            // fits a 1280 x 720 projector
         setLocationRelativeTo(null);
 
-        showScreen("Dashboard");
+        showScreen("Home");                                  // the app opens on the Home screen
     }
 
     private JPanel buildSidebar() {
@@ -125,10 +148,13 @@ public class MainFrame extends JFrame {
             button.setActive(button.getText().equals(name));
         }
         switch (name) {                                      // always show fresh data when a screen opens
-            case "Dashboard" -> dashboardPanel.refresh();
+            case "Home" -> homePanel.refresh();
             case "Workout" -> workoutPanel.refresh();
+            case "Routines" -> routinesPanel.refresh();
+            case "History" -> historyPanel.refresh();
+            case "Records" -> recordsPanel.refresh();
             case "Exercises" -> exercisePanel.refresh();
-            default -> historyPanel.refresh();
+            default -> dashboardPanel.refresh();
         }
     }
 

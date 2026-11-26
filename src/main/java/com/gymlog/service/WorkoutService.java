@@ -1,6 +1,7 @@
 package com.gymlog.service;
 
 import com.gymlog.dao.ExerciseDao;
+import com.gymlog.dao.RoutineDao;
 import com.gymlog.dao.WorkoutDao;
 import com.gymlog.exception.DomainException;
 import com.gymlog.exception.NotFoundException;
@@ -8,33 +9,47 @@ import com.gymlog.exception.ValidationException;
 import com.gymlog.model.DashboardStats;
 import com.gymlog.model.Exercise;
 import com.gymlog.model.LastSet;
+import com.gymlog.model.LoggedSet;
+import com.gymlog.model.PersonalRecord;
+import com.gymlog.model.Routine;
+import com.gymlog.model.RoutineItem;
 import com.gymlog.model.Workout;
 import com.gymlog.model.WorkoutSet;
+import com.gymlog.model.WorkoutExercise;
 import com.gymlog.model.WorkoutStatus;
+import com.gymlog.model.WorkoutSummary;
 import com.gymlog.report.ProgressReport;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.TemporalAdjusters;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Business rules for workouts and sets: BR-02, BR-03, BR-04, BR-05, BR-06, BR-08. */
+/** Business rules for workouts, their exercises, and sets: BR-02 to BR-06, BR-08, BR-09. */
 public class WorkoutService {
     public static final int MIN_REPS = 1;
     public static final int MAX_REPS = 50;
     public static final BigDecimal MAX_WEIGHT = new BigDecimal("500.00");
     public static final int MAX_SETS = 40;
+    public static final int MAX_EXERCISES = 20;
 
     private final WorkoutDao workoutDao;
     private final ExerciseDao exerciseDao;
+    private final RoutineDao routineDao;
 
-    public WorkoutService(WorkoutDao workoutDao, ExerciseDao exerciseDao) {
+    public WorkoutService(WorkoutDao workoutDao, ExerciseDao exerciseDao, RoutineDao routineDao) {
         this.workoutDao = workoutDao;
         this.exerciseDao = exerciseDao;
+        this.routineDao = routineDao;
     }
 
     /** The workout that is still going, or null. */
@@ -42,13 +57,90 @@ public class WorkoutService {
         return workoutDao.findInProgress();
     }
 
-    /** BR-05: only one workout can be IN_PROGRESS at a time. */
+    /** Starts an empty workout; exercises are added one by one. BR-05: only one workout can be IN_PROGRESS. */
     public Workout start() throws DomainException, NotFoundException {
-        if (workoutDao.findInProgress() != null) {
+        return begin(null, null);
+    }
+
+    /** Starts a workout from a routine: its name and its (active) exercises, in order, ready for their sets. */
+    public Workout startRoutine(int routineId) throws DomainException, NotFoundException {
+        Routine routine = routineDao.findById(routineId);
+        if (routine == null) {
+            throw new NotFoundException("Routine not found.");
+        }
+        if (routine.items().isEmpty()) {
+            throw new DomainException("This routine has no exercises yet. Add some on the Routines screen first.");
+        }
+        Workout workout = begin(routine.name(), routine.id());
+        for (RoutineItem item : routine.items()) {
+            if (item.exercise().isActive()) {                  // BR-04: inactive exercises are skipped
+                workoutDao.addExercise(workout.getId(), item.exercise().getId());
+            }
+        }
+        return workout;
+    }
+
+    private Workout begin(String name, Integer routineId) throws DomainException, NotFoundException {
+        if (workoutDao.findInProgress() != null) {             // BR-05
             throw new DomainException("Finish or discard the current workout first.");
         }
-        int id = workoutDao.insert(LocalDate.now(), WorkoutStatus.IN_PROGRESS);
+        int id = workoutDao.insert(LocalDateTime.now().withNano(0), name, routineId);
         return find(id);
+    }
+
+    /** Adds an exercise card to the workout (BR-04 active, BR-06 editable, BR-09 at most 20, no duplicates). */
+    public void addExercise(int workoutId, Exercise selected) throws ValidationException, DomainException, NotFoundException {
+        if (selected == null) {
+            throw new ValidationException("Choose an exercise.");
+        }
+        requireEditable(find(workoutId));                      // BR-06
+        Exercise current = exerciseDao.findById(selected.getId());
+        if (current == null) {
+            throw new NotFoundException("Exercise not found.");
+        }
+        if (!current.isActive()) {                             // BR-04
+            throw new DomainException("This exercise is inactive. Choose another one.");
+        }
+        List<Integer> ids = workoutDao.findExerciseIds(workoutId);
+        if (ids.contains(current.getId())) {
+            throw new DomainException(current.getName() + " is already in this workout.");
+        }
+        if (ids.size() >= MAX_EXERCISES) {                     // BR-09
+            throw new DomainException("A workout can have at most " + MAX_EXERCISES + " exercises.");
+        }
+        workoutDao.addExercise(workoutId, current.getId());
+    }
+
+    /** Removes an exercise card and its sets from an unfinished workout. */
+    public void removeExercise(int workoutId, int exerciseId) throws DomainException, NotFoundException {
+        requireEditable(find(workoutId));                      // BR-06
+        if (!workoutDao.removeExercise(workoutId, exerciseId)) {
+            throw new NotFoundException("This exercise is not in the workout.");
+        }
+    }
+
+    /** The exercise cards of a workout: each exercise with its sets, its routine target, and its last time. */
+    public List<WorkoutExercise> exercisesOf(int workoutId) throws NotFoundException {
+        Workout workout = find(workoutId);
+        Map<Integer, RoutineItem> targets = new HashMap<>();
+        if (workout.getRoutineId() != null) {
+            Routine routine = routineDao.findById(workout.getRoutineId());
+            if (routine != null) {
+                routine.items().forEach(item -> targets.put(item.exercise().getId(), item));
+            }
+        }
+        List<WorkoutSet> sets = workoutDao.findSets(workoutId);
+        List<WorkoutExercise> cards = new ArrayList<>();
+        for (int exerciseId : workoutDao.findExerciseIds(workoutId)) {
+            Exercise exercise = exerciseDao.findById(exerciseId);
+            if (exercise == null) {
+                continue;
+            }
+            List<WorkoutSet> own = sets.stream().filter(set -> set.getExercise().getId() == exerciseId).toList();
+            cards.add(new WorkoutExercise(exercise, own, targets.get(exerciseId),
+                    workoutDao.findLastCompletedSet(exerciseId)));
+        }
+        return cards;
     }
 
     /** Checks every rule, then saves one set to the workout right away. */
@@ -73,6 +165,7 @@ public class WorkoutService {
             throw new DomainException("This exercise is inactive. Choose another one.");
         }
         workoutDao.insertSet(workoutId, current.getId(), reps, weight);
+        workoutDao.addExercise(workoutId, current.getId());   // its card, if it was not there yet
     }
 
     /** Changes the reps and weight of one set. The same rules as adding a set apply. */
@@ -107,7 +200,7 @@ public class WorkoutService {
         if (workout.getSetCount() == 0) {
             throw new DomainException("Add at least one set before finishing, or discard the workout.");
         }
-        if (!workoutDao.updateStatus(workoutId, WorkoutStatus.IN_PROGRESS, WorkoutStatus.COMPLETED)) {
+        if (!workoutDao.finish(workoutId, LocalDateTime.now().withNano(0))) {
             throw new DomainException("This workout is already completed.");
         }
     }
@@ -159,6 +252,67 @@ public class WorkoutService {
             throw new ValidationException("The From date must be on or before the To date.");
         }
         return new ProgressReport(from, to, workoutDao.findCompletedSets(from, to));
+    }
+
+    /** Totals, duration, and the muscle split (share of sets per muscle group) of one workout. */
+    public WorkoutSummary summary(int workoutId) throws NotFoundException {
+        Workout workout = find(workoutId);
+        List<WorkoutSet> sets = workoutDao.findSets(workoutId);
+        Map<String, Integer> setsPerGroup = new LinkedHashMap<>();
+        Map<String, BigDecimal> volumePerGroup = new HashMap<>();
+        BigDecimal volume = BigDecimal.ZERO;
+        for (WorkoutSet set : sets) {
+            String group = set.getExercise().getMuscleGroup();
+            setsPerGroup.merge(group, 1, Integer::sum);
+            volumePerGroup.merge(group, set.volume(), BigDecimal::add);
+            volume = volume.add(set.volume());
+        }
+        List<WorkoutSummary.MuscleShare> split = new ArrayList<>();
+        for (Map.Entry<String, Integer> e : setsPerGroup.entrySet()) {
+            int percent = Math.round(e.getValue() * 100f / sets.size());
+            split.add(new WorkoutSummary.MuscleShare(e.getKey(), e.getValue(), volumePerGroup.get(e.getKey()), percent));
+        }
+        split.sort(Comparator.comparingInt(WorkoutSummary.MuscleShare::sets).reversed());   // biggest share first
+        return new WorkoutSummary(workout, sets.size(), volume, workout.duration(LocalDateTime.now()), split);
+    }
+
+    /** The newest completed workout, or null if there is none yet. */
+    public Workout lastCompleted() {
+        return workoutDao.findAll().stream()
+                .filter(w -> w.getStatus() == WorkoutStatus.COMPLETED).findFirst().orElse(null);
+    }
+
+    /**
+     * Personal records per exercise from completed workouts: heaviest weight (and when), best estimated
+     * one-rep max (Epley: weight x (1 + reps / 30); a single rep counts as itself), most reps, best set volume.
+     */
+    public List<PersonalRecord> records() {
+        Map<Integer, PersonalRecord> best = new HashMap<>();
+        for (LoggedSet set : workoutDao.findCompletedLoggedSets()) {
+            BigDecimal oneRepMax = estimatedOneRepMax(set.weightKg(), set.reps());
+            PersonalRecord old = best.get(set.exercise().getId());
+            if (old == null) {
+                best.put(set.exercise().getId(), new PersonalRecord(set.exercise(), set.weightKg(), set.date(),
+                        oneRepMax, set.reps(), set.volume()));
+                continue;
+            }
+            boolean heavier = set.weightKg().compareTo(old.heaviest()) > 0;   // ties keep the first (older) date
+            best.put(set.exercise().getId(), new PersonalRecord(set.exercise(),
+                    heavier ? set.weightKg() : old.heaviest(), heavier ? set.date() : old.heaviestDate(),
+                    oneRepMax.max(old.estimatedOneRepMax()), Math.max(set.reps(), old.mostReps()),
+                    set.volume().max(old.bestSetVolume())));
+        }
+        List<PersonalRecord> records = new ArrayList<>(best.values());
+        records.sort(Comparator.comparing(r -> r.exercise().getName().toLowerCase()));
+        return records;
+    }
+
+    public static BigDecimal estimatedOneRepMax(BigDecimal weight, int reps) {
+        if (reps <= 1) {
+            return weight.setScale(2, RoundingMode.HALF_UP);
+        }
+        BigDecimal factor = BigDecimal.ONE.add(BigDecimal.valueOf(reps).divide(BigDecimal.valueOf(30), 6, RoundingMode.HALF_UP));
+        return weight.multiply(factor).setScale(2, RoundingMode.HALF_UP);
     }
 
     /** Totals for the four dashboard cards (completed workouts only). */

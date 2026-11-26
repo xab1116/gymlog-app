@@ -16,6 +16,7 @@ import java.awt.BorderLayout;
 import java.awt.GridLayout;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -28,8 +29,9 @@ public class HistoryPanel extends JPanel {
     private final JTextField fromField = new JTextField(10);  // yyyy-MM-dd, empty = no date filter
     private final JTextField toField = new JTextField(10);
     private final ReadOnlyTableModel workoutModel = new ReadOnlyTableModel(
-            new String[]{"No.", "Date", "Status", "Sets", "Volume (kg)"},
-            new Class<?>[]{Integer.class, LocalDate.class, String.class, Integer.class, BigDecimal.class});
+            new String[]{"No.", "Date", "Workout", "Status", "Sets", "Duration", "Volume (kg)"},
+            new Class<?>[]{Integer.class, LocalDate.class, String.class, String.class, Integer.class, String.class,
+                    BigDecimal.class});
     private final DataTable workoutTable = new DataTable(workoutModel);
     private final ReadOnlyTableModel setModel = new ReadOnlyTableModel(
             new String[]{"#", "Exercise", "Muscle", "Reps", "Weight (kg)", "Volume"},
@@ -80,6 +82,15 @@ public class HistoryPanel extends JPanel {
             if (!e.getValueIsAdjusting()) {
                 loadSets();
             }
+        });        workoutTable.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent e) {
+                int id = selectedWorkoutId();
+                if (e.getClickCount() == 2 && id > 0) {        // double-click a workout for its summary
+                    BackgroundTask.run(HistoryPanel.this, null, () -> service.summary(id),
+                            summary -> SummaryView.show(HistoryPanel.this, summary, "Workout summary"), null);
+                }
+            }
         });
     }
 
@@ -110,8 +121,8 @@ public class HistoryPanel extends JPanel {
             setModel.setRowCount(0);
             workoutModel.setRowCount(0);
             for (Workout w : workouts) {
-                workoutModel.addRow(new Object[]{w.getId(), w.getDate(), w.getStatus().label(),
-                        w.getSetCount(), w.getTotalVolume()});
+                workoutModel.addRow(new Object[]{w.getId(), w.getDate(), w.getDisplayName(), w.getStatus().label(),
+                        w.getSetCount(), TextFormat.duration(w.duration(LocalDateTime.now())), w.getTotalVolume()});
             }
         }, null);
     }

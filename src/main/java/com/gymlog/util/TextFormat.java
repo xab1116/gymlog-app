@@ -1,6 +1,7 @@
 package com.gymlog.util;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 
@@ -51,5 +52,27 @@ public final class TextFormat {
     /** "beginner" -> "Beginner". */
     public static String capitalize(String text) {
         return text == null || text.isEmpty() ? text : Character.toUpperCase(text.charAt(0)) + text.substring(1);
+    }
+
+    /** How long a workout took: "1 h 05 min", "42 min", "< 1 min", or "-" when unknown. */
+    public static String duration(Duration d) {
+        if (d == null || d.isNegative()) {
+            return "-";
+        }
+        long minutes = d.toMinutes();
+        if (minutes < 1) {
+            return "< 1 min";
+        }
+        return minutes < 60 ? minutes + " min" : String.format("%d h %02d min", minutes / 60, minutes % 60);
+    }
+
+    /** A running clock: "0:42", "12:05", "1:03:27". */
+    public static String clock(Duration d) {
+        if (d == null || d.isNegative()) {
+            return "0:00";
+        }
+        long s = d.getSeconds();
+        return s >= 3600 ? String.format("%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
+                : String.format("%d:%02d", s / 60, s % 60);
     }
 }

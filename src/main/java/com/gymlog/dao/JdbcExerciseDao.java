@@ -161,8 +161,8 @@ public class JdbcExerciseDao implements ExerciseDao {
         return exercises;
     }
 
-    /** One row of SELECT as an Exercise. */
-    private static Exercise read(ResultSet rs) throws SQLException {
+    /** One row of SELECT as an Exercise. JdbcRoutineDao reads its items with the same column names. */
+    static Exercise read(ResultSet rs) throws SQLException {
         Muscle muscle = new Muscle(rs.getInt("muscle_id"), rs.getString("muscle"), rs.getString("muscle_group"));
         return new Exercise(rs.getInt("id"), rs.getString("name"), muscle, rs.getString("equipment"),
                 rs.getString("level"), rs.getString("category"), rs.getString("instructions"),

@@ -28,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class WorkoutServiceTest {
     private FakeExerciseDao exerciseDao;
     private FakeWorkoutDao workoutDao;
+    private FakeRoutineDao routineDao;
     private WorkoutService service;
     private Exercise bench;
 
@@ -35,7 +36,8 @@ class WorkoutServiceTest {
     void setUp() {
         exerciseDao = new FakeExerciseDao();
         workoutDao = new FakeWorkoutDao(exerciseDao);
-        service = new WorkoutService(workoutDao, exerciseDao);
+        routineDao = new FakeRoutineDao();
+        service = new WorkoutService(workoutDao, exerciseDao, routineDao);
         bench = exerciseDao.findById(exerciseDao.insert(new Exercise(0, "Bench Press", FakeExerciseDao.CHEST, true)));
     }
 
