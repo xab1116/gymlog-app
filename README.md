@@ -1,6 +1,6 @@
 # GymLog
 
-[![build](https://github.com/xabx6/gymlog-app/actions/workflows/ci.yml/badge.svg?branch=resume)](https://github.com/xabx6/gymlog-app/actions/workflows/ci.yml)
+[![build](https://github.com/xab1116/gymlog-app/actions/workflows/ci.yml/badge.svg?branch=resume)](https://github.com/xab1116/gymlog-app/actions/workflows/ci.yml)
 
 A desktop workout logger for the gym: log every set (exercise, reps, weight) as you train, review your history,
 and see your progress on a dashboard. Built with **Java 21, Swing, JDBC, and MySQL 8**, in a layered
